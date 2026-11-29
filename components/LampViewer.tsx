@@ -170,14 +170,17 @@ function Assembly({
         type="base"
       />
 
-      {/* BOTTOM COVER — ALWAYS INCLUDED */}
-      <group position={[0, COVER_VERTICAL_OFFSET, 0]}>
-        <Part
-          url={COVER_FILES[base]}
-          color={baseColor}
-          type="cover"
-        />
-      </group>
+   {/* BOTTOM COVER — ALWAYS INCLUDED */}
+<group
+  position={[0, COVER_VERTICAL_OFFSET, 0]}
+  rotation={COVER_ROTATION}
+>
+  <Part
+    url={COVER_FILES[base]}
+    color={baseColor}
+    type="cover"
+  />
+</group>
 
       {/* SHADE */}
       <group
