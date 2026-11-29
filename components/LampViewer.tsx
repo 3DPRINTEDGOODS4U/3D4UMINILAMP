@@ -265,13 +265,16 @@ export default function LampViewer({
       </Suspense>
 
       {/* ROTATION AND ZOOM */}
-      <OrbitControls
-        target={[0, 0.53, 0]}
-        minDistance={1.35}
-        maxDistance={5}
-        enablePan={false}
-        maxPolarAngle={Math.PI / 2}
-      />
+    <OrbitControls
+  target={[0, 0.35, 0]}
+  minDistance={1.35}
+  maxDistance={5}
+  enablePan={false}
+  minPolarAngle={0.01}
+  maxPolarAngle={Math.PI - 0.01}
+  enableDamping={true}
+  dampingFactor={0.08}
+/>
     </Canvas>
   );
 }
