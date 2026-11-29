@@ -6,7 +6,10 @@ import { Canvas } from "@react-three/fiber";
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 
-// YOUR 3 BASES AND 5 SHADES
+// =====================================
+// 3D4U MODELS
+// =====================================
+
 const BASE_FILES = [
   "/models/base-01.glb",
   "/models/base-02.glb",
@@ -23,8 +26,26 @@ const SHADE_FILES = [
 
 const BASE_HEIGHTS = [0.3551, 0.345, 0.3449];
 
-// Smaller value raises the shade.
+// Smaller value raises the shade
 const SHADE_OVERLAP = 0.10;
+
+// =====================================
+// TRANSLUCENT FILAMENT SETTINGS
+// =====================================
+
+// Colors are identified using your exact HEX codes.
+// This works with your existing app/page.tsx.
+
+const TRANSLUCENT_COLORS: Record<string, number> = {
+  "#F5F5F5": 0.65, // Translucent Clear
+  "#929497": 0.78, // Translucent Gray
+  "#61B0FF": 0.75, // Translucent Light Blue
+  "#FF911A": 0.75, // Translucent Orange
+};
+
+function getOpacity(hex: string) {
+  return TRANSLUCENT_COLORS[hex.toUpperCase()] ?? 1;
+}
 
 type LampProps = {
   base: number;
@@ -41,7 +62,10 @@ type PartProps = {
   type: "base" | "shade";
 };
 
-// 3D PRINTED MATERIALS
+// =====================================
+// 3D PRINTED LAMP MATERIALS
+// =====================================
+
 function Part({
   url,
   color,
@@ -52,38 +76,51 @@ function Part({
 
   const model = useMemo(() => {
     const copy = scene.clone(true);
+
     const isShade = type === "shade";
+    const opacity = getOpacity(color);
+    const translucent = opacity < 1;
 
     copy.traverse((item) => {
       if (!(item instanceof THREE.Mesh)) return;
 
       const geometry = item.geometry.clone();
       geometry.computeVertexNormals();
+
       item.geometry = geometry;
 
-      if (isShade) {
-        item.material = new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color(color),
-          roughness: 0.82,
-          metalness: 0,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.92,
-          depthWrite: true,
-          emissive: new THREE.Color("#ffc98c"),
-          emissiveIntensity: glow ? 0.18 : 0,
-        });
-      } else {
-        item.material = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(color),
-          roughness: 0.86,
-          metalness: 0,
-          side: THREE.DoubleSide,
-        });
-      }
+      const material = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(color),
+
+        roughness: isShade ? 0.78 : 0.86,
+        metalness: 0,
+
+        side: THREE.DoubleSide,
+
+        // Transparency only for translucent colors
+        transparent: translucent,
+        opacity: opacity,
+
+        // Helps avoid some rendering artifacts
+        depthWrite: !translucent,
+
+        // Subtle warm glow for illuminated shades
+        emissive: new THREE.Color("#FFC98C"),
+        emissiveIntensity:
+          isShade && glow ? 0.18 : 0,
+
+        clearcoat: 0,
+      });
+
+      item.material = material;
 
       item.castShadow = false;
       item.receiveShadow = false;
+
+      // Helps overlapping transparent surfaces
+      if (translucent) {
+        item.renderOrder = isShade ? 2 : 1;
+      }
     });
 
     return copy;
@@ -93,8 +130,15 @@ function Part({
     return () => {
       model.traverse((item) => {
         if (item instanceof THREE.Mesh) {
-          (item.material as THREE.Material).dispose();
           item.geometry.dispose();
+
+          const materials = Array.isArray(item.material)
+            ? item.material
+            : [item.material];
+
+          materials.forEach((material) => {
+            material.dispose();
+          });
         }
       });
     };
@@ -103,7 +147,10 @@ function Part({
   return <primitive object={model} />;
 }
 
+// =====================================
 // ASSEMBLE BASE AND SHADE
+// =====================================
+
 function Assembly({
   base,
   shade,
@@ -135,14 +182,15 @@ function Assembly({
           type="shade"
         />
 
-        {/* ONE INTERNAL WARM LIGHT */}
+        {/* INTERNAL WARM LAMP LIGHT */}
         {lit && (
           <pointLight
             position={[0, 0.32, 0]}
-            color="#ffd5a0"
+            color="#FFD5A0"
             intensity={2.5}
             distance={1.8}
             decay={2}
+            castShadow={false}
           />
         )}
       </group>
@@ -150,7 +198,10 @@ function Assembly({
   );
 }
 
-// SEAMLESS BLACK 3D VIEWER
+// =====================================
+// MAIN 3D VIEWER
+// =====================================
+
 export default function LampViewer({
   base,
   shade,
@@ -160,30 +211,30 @@ export default function LampViewer({
 }: LampProps) {
   return (
     <Canvas
-     camera={{
-  position: [2.4, 1.65, 2.85],
-  fov: 35,
-}}
+      camera={{
+        position: [2.4, 1.65, 2.85],
+        fov: 35,
+      }}
       dpr={[1, 1.75]}
       gl={{
         antialias: true,
         alpha: false,
       }}
     >
-      {/* EXACT BLACK BACKGROUND */}
+      {/* SEAMLESS BLACK BACKGROUND */}
       <color
         attach="background"
         args={["#000000"]}
       />
 
-      {/* SOFT AMBIENT LIGHTING */}
+      {/* SOFT, BALANCED STUDIO LIGHTING */}
       <ambientLight intensity={0.45} />
 
       <hemisphereLight
-        args={["#ffffff", "#a8a8a8", 0.55]}
+        args={["#FFFFFF", "#A8A8A8", 0.55]}
       />
 
-      {/* GRAZING LIGHTS TO REVEAL THE FLUTES */}
+      {/* GRAZING LIGHTS FOR FLUTED DETAILS */}
       <directionalLight
         position={[3, 2, 1]}
         intensity={1.5}
@@ -202,7 +253,7 @@ export default function LampViewer({
         castShadow={false}
       />
 
-      {/* NO FLOOR, NO SQUARE, NO HORIZON LINE */}
+      {/* NO VISIBLE FLOOR OR BACKGROUND EDGES */}
 
       <Suspense fallback={null}>
         <Assembly
@@ -225,5 +276,6 @@ export default function LampViewer({
   );
 }
 
+// PRELOAD YOUR MODELS
 BASE_FILES.forEach((url) => useGLTF.preload(url));
 SHADE_FILES.forEach((url) => useGLTF.preload(url));
