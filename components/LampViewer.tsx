@@ -22,9 +22,9 @@ import { TTFLoader } from "three/examples/jsm/loaders/TTFLoader.js";
 import { Font } from "three/examples/jsm/loaders/FontLoader.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
 
-// ======================================
-// 3D4U MODEL FILES
-// ======================================
+// =====================================
+// MODEL FILES
+// =====================================
 
 const BASE_FILES = [
   "/models/base-01.glb",
@@ -46,19 +46,9 @@ const COVER_FILES = [
   "/models/cylinder-cloud-cover.glb",
 ];
 
-// ======================================
-// MODEL ALIGNMENT
-// ======================================
-
-const BASE_HEIGHTS = [
-  0.3551,
-  0.345,
-  0.3449,
-];
-
+const BASE_HEIGHTS = [0.3551, 0.345, 0.3449];
 const SHADE_OVERLAP = 0.10;
 
-// Keep covers horizontal.
 const COVER_ROTATION: [number, number, number] = [
   Math.PI / 2,
   0,
@@ -67,27 +57,22 @@ const COVER_ROTATION: [number, number, number] = [
 
 const COVER_VERTICAL_OFFSET = 0;
 
-// ======================================
-// PERSONALIZATION SETTINGS
-// ======================================
+// =====================================
+// PERSONALIZATION
+// =====================================
 
-const FONT_URL =
-  "/fonts/UniNeue-Trial-Bold.ttf";
+const FONT_URL = "/fonts/UniNeue-Trial-Bold.ttf";
 
-// Assumes model units are meters.
-// 0.002 = 2 mm recessed depth.
+// Assumes the GLB model units are meters.
 const DEBOSS_DEPTH = 0.002;
-
-// Extend cutter through the outer surface.
 const CUTTER_OVERLAP = 0.001;
 
-// Keep the currently approved name sizing.
 const NAME_WIDTH_RATIO = 0.70;
 const NAME_HEIGHT_RATIO = 0.20;
 
-// ======================================
-// TRANSLUCENT FILAMENTS
-// ======================================
+// =====================================
+// MATERIALS
+// =====================================
 
 const TRANSLUCENT_OPACITY: Record<string, number> = {
   "#F5F5F5": 0.65,
@@ -100,49 +85,32 @@ function opacityFor(hex: string): number {
   return TRANSLUCENT_OPACITY[hex.toUpperCase()] ?? 1;
 }
 
-// ======================================
-// MATERIAL SETTINGS
-// ======================================
-
-type MaterialType =
-  | "base"
-  | "shade"
-  | "cover";
+type MaterialType = "base" | "shade" | "cover";
 
 function makeMaterial(
   color: string,
   type: MaterialType
 ) {
   const opacity = opacityFor(color);
-
   const translucent = opacity < 1;
 
   return new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(color),
-
-    roughness:
-      type === "shade"
-        ? 0.76
-        : 0.84,
-
+    roughness: type === "shade" ? 0.76 : 0.84,
     metalness: 0,
-
     side: THREE.DoubleSide,
-
     transparent: translucent,
     opacity,
     depthWrite: !translucent,
-
     emissive: "#000000",
     emissiveIntensity: 0,
-
     clearcoat: 0,
   });
 }
 
-// ======================================
-// TYPES
-// ======================================
+// =====================================
+// COMPONENT TYPES
+// =====================================
 
 type LampProps = {
   base: number;
@@ -158,24 +126,18 @@ type PartProps = {
   type: "base" | "shade";
 };
 
-// ======================================
-// STANDARD BASE AND SHADE
-// ======================================
+// =====================================
+// BASE AND SHADE
+// =====================================
 
-function Part({
-  url,
-  color,
-  type,
-}: PartProps) {
+function Part({ url, color, type }: PartProps) {
   const { scene } = useGLTF(url);
 
   const model = useMemo(() => {
     const copy = scene.clone(true);
 
     copy.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) {
-        return;
-      }
+      if (!(object instanceof THREE.Mesh)) return;
 
       const geometry = object.geometry.clone();
 
@@ -184,20 +146,14 @@ function Part({
       }
 
       object.geometry = geometry;
-
-      object.material = makeMaterial(
-        color,
-        type
-      );
+      object.material = makeMaterial(color, type);
 
       object.castShadow = false;
       object.receiveShadow = false;
 
       object.renderOrder =
         opacityFor(color) < 1
-          ? type === "shade"
-            ? 2
-            : 1
+          ? type === "shade" ? 2 : 1
           : 0;
     });
 
@@ -207,20 +163,15 @@ function Part({
   useEffect(() => {
     return () => {
       model.traverse((object) => {
-        if (!(object instanceof THREE.Mesh)) {
-          return;
-        }
+        if (!(object instanceof THREE.Mesh)) return;
 
         object.geometry.dispose();
 
-        const materials =
-          Array.isArray(object.material)
-            ? object.material
-            : [object.material];
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : [object.material];
 
-        materials.forEach((material) => {
-          material.dispose();
-        });
+        materials.forEach((material) => material.dispose());
       });
     };
   }, [model]);
@@ -228,21 +179,18 @@ function Part({
   return <primitive object={model} />;
 }
 
-// ======================================
-// CREATE AUTO-SIZED NAME CUTTER
-// ======================================
+// =====================================
+// AUTO-SIZED 3D LETTER CUTTER
+// =====================================
 
 function createNameCutter(
   name: string,
   font: Font,
   coverBounds: THREE.Box3
 ): THREE.BufferGeometry | null {
-  if (!name) {
-    return null;
-  }
+  if (!name) return null;
 
   const coverSize = new THREE.Vector3();
-
   coverBounds.getSize(coverSize);
 
   const coverDiameter = Math.min(
@@ -250,9 +198,7 @@ function createNameCutter(
     coverSize.y
   );
 
-  if (coverDiameter <= 0) {
-    return null;
-  }
+  if (coverDiameter <= 0) return null;
 
   const maximumTextWidth =
     coverDiameter * NAME_WIDTH_RATIO;
@@ -263,8 +209,7 @@ function createNameCutter(
   const geometry = new TextGeometry(name, {
     font,
     size: maximumTextHeight,
-    depth:
-      DEBOSS_DEPTH + CUTTER_OVERLAP,
+    depth: DEBOSS_DEPTH + CUTTER_OVERLAP,
     curveSegments: 8,
     bevelEnabled: false,
   });
@@ -276,18 +221,14 @@ function createNameCutter(
     return null;
   }
 
-  const originalBounds =
-    geometry.boundingBox;
+  const bounds = geometry.boundingBox;
 
   const originalWidth =
-    originalBounds.max.x -
-    originalBounds.min.x;
+    bounds.max.x - bounds.min.x;
 
   const originalHeight =
-    originalBounds.max.y -
-    originalBounds.min.y;
+    bounds.max.y - bounds.min.y;
 
-  // Automatically fit longer names.
   const widthScale =
     maximumTextWidth /
     Math.max(originalWidth, 0.000001);
@@ -296,48 +237,37 @@ function createNameCutter(
     maximumTextHeight /
     Math.max(originalHeight, 0.000001);
 
-  const textScale = Math.min(
+  const scale = Math.min(
     1,
     widthScale,
     heightScale
   );
 
-  // Preserve exact recess depth.
-  geometry.scale(
-    textScale,
-    textScale,
-    1
-  );
+  // Keep the cutter depth fixed.
+  geometry.scale(scale, scale, 1);
 
   geometry.computeBoundingBox();
 
-  const fittedBounds =
-    geometry.boundingBox!;
+  const fitted = geometry.boundingBox!;
 
-  const coverCenterX =
-    (coverBounds.min.x +
-      coverBounds.max.x) / 2;
+  const centerX =
+    (coverBounds.min.x + coverBounds.max.x) / 2;
 
-  const coverCenterY =
-    (coverBounds.min.y +
-      coverBounds.max.y) / 2;
+  const centerY =
+    (coverBounds.min.y + coverBounds.max.y) / 2;
 
   const textCenterX =
-    (fittedBounds.min.x +
-      fittedBounds.max.x) / 2;
+    (fitted.min.x + fitted.max.x) / 2;
 
   const textCenterY =
-    (fittedBounds.min.y +
-      fittedBounds.max.y) / 2;
+    (fitted.min.y + fitted.max.y) / 2;
 
-  // Recess into outer underside.
   const cutterStartZ =
-    coverBounds.max.z -
-    DEBOSS_DEPTH;
+    coverBounds.max.z - DEBOSS_DEPTH;
 
   geometry.translate(
-    coverCenterX - textCenterX,
-    coverCenterY - textCenterY,
+    centerX - textCenterX,
+    centerY - textCenterY,
     cutterStartZ
   );
 
@@ -346,9 +276,9 @@ function createNameCutter(
   return geometry;
 }
 
-// ======================================
-// CARVE NAME INTO THE COVER
-// ======================================
+// =====================================
+// CARVE TEXT INTO THE COVER
+// =====================================
 
 function createCarvedCover(
   sourceScene: THREE.Group,
@@ -356,7 +286,6 @@ function createCarvedCover(
   font: Font
 ) {
   const original = sourceScene.clone(true);
-
   original.updateMatrixWorld(true);
 
   const meshes: THREE.Mesh[] = [];
@@ -369,100 +298,58 @@ function createCarvedCover(
 
   const coverBounds = new THREE.Box3();
 
-  // Read actual geometry dimensions.
   for (const mesh of meshes) {
     const geometry = mesh.geometry.clone();
 
     geometry.applyMatrix4(mesh.matrixWorld);
-
     geometry.computeBoundingBox();
 
     if (geometry.boundingBox) {
-      coverBounds.union(
-        geometry.boundingBox
-      );
+      coverBounds.union(geometry.boundingBox);
     }
 
     geometry.dispose();
   }
 
   const output = new THREE.Group();
-
-  const generatedGeometries:
-    THREE.BufferGeometry[] = [];
+  const generatedGeometries: THREE.BufferGeometry[] = [];
 
   const cutterGeometry =
     name && !coverBounds.isEmpty()
-      ? createNameCutter(
-          name,
-          font,
-          coverBounds
-        )
+      ? createNameCutter(name, font, coverBounds)
       : null;
 
   const evaluator = new Evaluator();
-
-  evaluator.attributes = [
-    "position",
-    "normal",
-  ];
-
+  evaluator.attributes = ["position", "normal"];
   evaluator.useGroups = false;
 
   for (const mesh of meshes) {
-    const sourceGeometry =
-      mesh.geometry.clone();
+    const sourceGeometry = mesh.geometry.clone();
 
-    sourceGeometry.applyMatrix4(
-      mesh.matrixWorld
-    );
+    sourceGeometry.applyMatrix4(mesh.matrixWorld);
 
-    if (
-      !sourceGeometry.getAttribute(
-        "normal"
-      )
-    ) {
+    if (!sourceGeometry.getAttribute("normal")) {
       sourceGeometry.computeVertexNormals();
     }
 
-    // CSG only requires positions and normals.
-    for (
-      const attributeName of
-      Object.keys(sourceGeometry.attributes)
-    ) {
-      if (
-        attributeName !== "position" &&
-        attributeName !== "normal"
-      ) {
-        sourceGeometry.deleteAttribute(
-          attributeName
-        );
+    // Strip attributes not needed for CSG.
+    for (const key of Object.keys(sourceGeometry.attributes)) {
+      if (key !== "position" && key !== "normal") {
+        sourceGeometry.deleteAttribute(key);
       }
     }
 
     sourceGeometry.clearGroups();
 
-    let finalGeometry:
-      THREE.BufferGeometry =
-        sourceGeometry;
+    let finalGeometry: THREE.BufferGeometry = sourceGeometry;
 
     if (cutterGeometry) {
       try {
-        const sourceBrush = new Brush(
-          sourceGeometry
-        );
+        const sourceBrush = new Brush(sourceGeometry);
+        const cutterBrush = new Brush(cutterGeometry);
 
-        const cutterBrush = new Brush(
-          cutterGeometry
-        );
-
-        sourceBrush.updateMatrixWorld(
-          true
-        );
-
-        cutterBrush.updateMatrixWorld(
-          true
-        );
+        sourceBrush.updateMatrixWorld(true);
+        cutterBrush.updateMatrixWorld(true);
 
         const result = evaluator.evaluate(
           sourceBrush,
@@ -470,39 +357,21 @@ function createCarvedCover(
           SUBTRACTION
         );
 
-        finalGeometry =
-          result.geometry.clone();
-
+        finalGeometry = result.geometry.clone();
         sourceGeometry.dispose();
       } catch (error) {
-        console.error(
-          "Debossing operation failed:",
-          error
-        );
-
-        // Preserve the cover if carving fails.
+        console.error("Debossing failed:", error);
         finalGeometry = sourceGeometry;
       }
     }
 
-    // Recalculate normals for the resulting
-    // recessed surfaces and walls.
-    if (
-      !finalGeometry.getAttribute(
-        "normal"
-      )
-    ) {
+    if (!finalGeometry.getAttribute("normal")) {
       finalGeometry.computeVertexNormals();
     }
 
-    generatedGeometries.push(
-      finalGeometry
-    );
+    generatedGeometries.push(finalGeometry);
 
-    const outputMesh = new THREE.Mesh(
-      finalGeometry
-    );
-
+    const outputMesh = new THREE.Mesh(finalGeometry);
     outputMesh.castShadow = true;
     outputMesh.receiveShadow = true;
 
@@ -513,20 +382,17 @@ function createCarvedCover(
 
   return {
     group: output,
-
     dispose: () => {
-      generatedGeometries.forEach(
-        (geometry) => {
-          geometry.dispose();
-        }
-      );
+      generatedGeometries.forEach((geometry) => {
+        geometry.dispose();
+      });
     },
   };
 }
 
-// ======================================
-// LIVE DEBOSSED COVER
-// ======================================
+// =====================================
+// PERMANENT BOTTOM COVER
+// =====================================
 
 function BottomCover({
   base,
@@ -537,9 +403,7 @@ function BottomCover({
   baseColor: string;
   personalizedName: string;
 }) {
-  const { scene } = useGLTF(
-    COVER_FILES[base]
-  );
+  const { scene } = useGLTF(COVER_FILES[base]);
 
   const fontData = useLoader(
     TTFLoader,
@@ -555,20 +419,14 @@ function BottomCover({
     .trim()
     .slice(0, 14);
 
-  const [carvedName, setCarvedName] =
-    useState(name);
+  const [carvedName, setCarvedName] = useState(name);
 
   useEffect(() => {
-    const timeout = window.setTimeout(
-      () => {
-        setCarvedName(name);
-      },
-      180
-    );
+    const timeout = window.setTimeout(() => {
+      setCarvedName(name);
+    }, 180);
 
-    return () => {
-      window.clearTimeout(timeout);
-    };
+    return () => window.clearTimeout(timeout);
   }, [name]);
 
   const carvedCover = useMemo(() => {
@@ -580,62 +438,46 @@ function BottomCover({
   }, [scene, carvedName, font]);
 
   useEffect(() => {
-    return () => {
-      carvedCover.dispose();
-    };
+    return () => carvedCover.dispose();
   }, [carvedCover]);
 
-  // Cover and lettering use the same material.
   const material = useMemo(
-    () => makeMaterial(
-      baseColor,
-      "cover"
-    ),
+    () => makeMaterial(baseColor, "cover"),
     [baseColor]
   );
 
   useEffect(() => {
-    return () => {
-      material.dispose();
-    };
+    return () => material.dispose();
   }, [material]);
 
   return (
     <group
-      position={[
-        0,
-        COVER_VERTICAL_OFFSET,
-        0,
-      ]}
+      position={[0, COVER_VERTICAL_OFFSET, 0]}
       rotation={COVER_ROTATION}
     >
-      {carvedCover.group.children.map(
-        (child, index) => {
-          const mesh = child as THREE.Mesh;
+      {carvedCover.group.children.map((child, index) => {
+        const mesh = child as THREE.Mesh;
 
-          return (
-            <mesh
-              key={index}
-              geometry={mesh.geometry}
-              material={material}
-              castShadow={true}
-              receiveShadow={true}
-              renderOrder={
-                opacityFor(baseColor) < 1
-                  ? 1
-                  : 0
-              }
-            />
-          );
-        }
-      )}
+        return (
+          <mesh
+            key={index}
+            geometry={mesh.geometry}
+            material={material}
+            castShadow={true}
+            receiveShadow={true}
+            renderOrder={
+              opacityFor(baseColor) < 1 ? 1 : 0
+            }
+          />
+        );
+      })}
     </group>
   );
 }
 
-// ======================================
-// COMPLETE LAMP ASSEMBLY
-// ======================================
+// =====================================
+// COMPLETE LAMP
+// =====================================
 
 function Assembly({
   base,
@@ -646,27 +488,22 @@ function Assembly({
 }: LampProps) {
   return (
     <group>
-
-      {/* BASE */}
       <Part
         url={BASE_FILES[base]}
         color={baseColor}
         type="base"
       />
 
-      {/* AUTOMATIC MATCHING COVER */}
       <BottomCover
         base={base}
         baseColor={baseColor}
         personalizedName={personalizedName}
       />
 
-      {/* SHADE */}
       <group
         position={[
           0,
-          BASE_HEIGHTS[base] -
-            SHADE_OVERLAP,
+          BASE_HEIGHTS[base] - SHADE_OVERLAP,
           0,
         ]}
       >
@@ -676,14 +513,13 @@ function Assembly({
           type="shade"
         />
       </group>
-
     </group>
   );
 }
 
-// ======================================
-// MAIN 3D VIEWER
-// ======================================
+// =====================================
+// 3D VIEWER WITH PHOTO CAPTURE
+// =====================================
 
 export default function LampViewer({
   base,
@@ -696,42 +532,36 @@ export default function LampViewer({
     <Canvas
       shadows
       camera={{
-        position: [
-          2.4,
-          1.65,
-          2.85,
-        ],
+        position: [2.4, 1.65, 2.85],
         fov: 35,
         near: 0.01,
         far: 100,
       }}
       dpr={[1, 1.75]}
+
+      // Allows the order button to capture
+      // the current WebGL canvas as a PNG.
       gl={{
         antialias: true,
         alpha: false,
+        preserveDrawingBuffer: true,
       }}
     >
-      {/* SEAMLESS BLACK BACKGROUND */}
       <color
         attach="background"
         args={["#000000"]}
       />
 
-      {/* SOFTER AMBIENT FILL */}
+      {/* STUDIO LIGHTING */}
       <ambientLight
         color="#FFFFFF"
         intensity={0.3}
       />
 
       <hemisphereLight
-        args={[
-          "#FFFFFF",
-          "#C8C8C8",
-          0.3,
-        ]}
+        args={["#FFFFFF", "#C8C8C8", 0.3]}
       />
 
-      {/* MAIN TOP STUDIO LIGHT */}
       <directionalLight
         position={[3, 2.5, 2]}
         color="#FFFFFF"
@@ -739,7 +569,6 @@ export default function LampViewer({
         castShadow={false}
       />
 
-      {/* SIDE FILL */}
       <directionalLight
         position={[-3, 2, -1]}
         color="#FFFFFF"
@@ -747,7 +576,6 @@ export default function LampViewer({
         castShadow={false}
       />
 
-      {/* REAR RIM LIGHT */}
       <directionalLight
         position={[0, 2.5, -3]}
         color="#FFFFFF"
@@ -755,11 +583,7 @@ export default function LampViewer({
         castShadow={false}
       />
 
-      {/* =================================
-          DEBOSSED LETTERING LIGHT
-          ANGLED TO REVEAL RECESSED WALLS
-      ================================= */}
-
+      {/* ANGLED UNDERSIDE LIGHT */}
       <directionalLight
         position={[2.5, -3, 1.5]}
         color="#FFFFFF"
@@ -776,7 +600,6 @@ export default function LampViewer({
         shadow-camera-far={10}
       />
 
-      {/* GENTLE OPPOSITE UNDERSIDE FILL */}
       <directionalLight
         position={[-2, -2, -1.5]}
         color="#FFFFFF"
@@ -784,29 +607,23 @@ export default function LampViewer({
         castShadow={false}
       />
 
-      {/* COMPLETE LAMP */}
       <Suspense fallback={null}>
         <Assembly
           base={base}
           shade={shade}
           baseColor={baseColor}
           shadeColor={shadeColor}
-          personalizedName={
-            personalizedName
-          }
+          personalizedName={personalizedName}
         />
       </Suspense>
 
-      {/* FULL ROTATION INCLUDING BOTTOM */}
       <OrbitControls
         target={[0, 0.35, 0]}
         minDistance={1.35}
         maxDistance={5}
         enablePan={false}
         minPolarAngle={0.01}
-        maxPolarAngle={
-          Math.PI - 0.01
-        }
+        maxPolarAngle={Math.PI - 0.01}
         enableDamping
         dampingFactor={0.08}
       />
@@ -814,20 +631,13 @@ export default function LampViewer({
   );
 }
 
-// ======================================
+// =====================================
 // PRELOAD MODELS
-// ======================================
+// =====================================
 
-BASE_FILES.forEach((url) => {
+BASE_FILES.forEach((url) => useGLTF.preload(url));
+SHADE_FILES.forEach((url) => useGLTF.preload(url));
+
+[...new Set(COVER_FILES)].forEach((url) => {
   useGLTF.preload(url);
 });
-
-SHADE_FILES.forEach((url) => {
-  useGLTF.preload(url);
-});
-
-[...new Set(COVER_FILES)].forEach(
-  (url) => {
-    useGLTF.preload(url);
-  }
-);
