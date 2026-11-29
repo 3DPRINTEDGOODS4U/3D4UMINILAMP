@@ -4,9 +4,9 @@
 import { useState } from "react";
 import LampViewer from "../components/LampViewer";
 
-// ======================================
+// =====================================
 // 3D4U FILAMENT COLORS
-// ======================================
+// =====================================
 
 const COMMON_COLORS = [
   { name: "Translucent Light Blue", hex: "#61B0FF" },
@@ -36,15 +36,14 @@ const BASE_ONLY_COLORS = [
 ];
 
 const SHADE_COLORS = COMMON_COLORS;
-
 const BASE_COLORS = [
   ...COMMON_COLORS,
   ...BASE_ONLY_COLORS,
 ];
 
-// ======================================
-// YOUR EXISTING SHAPES
-// ======================================
+// =====================================
+// 3D4U LAMP SHAPES
+// =====================================
 
 const BASES = [
   "CONE",
@@ -60,9 +59,9 @@ const SHADES = [
   "HONEYCOMB",
 ];
 
-// ======================================
+// =====================================
 // MAIN CONFIGURATOR
-// ======================================
+// =====================================
 
 export default function Home() {
   const [base, setBase] = useState(0);
@@ -71,7 +70,7 @@ export default function Home() {
   const [baseColor, setBaseColor] = useState(16);
   const [shadeColor, setShadeColor] = useState(2);
 
-  // PERSONALIZATION OFF BY DEFAULT
+  // Optional personalization, OFF by default
   const [
     personalizationEnabled,
     setPersonalizationEnabled,
@@ -87,15 +86,14 @@ export default function Home() {
   const selectedBaseColor = BASE_COLORS[baseColor];
   const selectedShadeColor = SHADE_COLORS[shadeColor];
 
-  // The 3D viewer only receives the name
-  // when personalization is switched ON.
+  // Only send the name when personalization is ON
   const activeName = personalizationEnabled
     ? personalizedName.trim()
     : "";
 
-  // ======================================
+  // =====================================
   // COPY CONFIGURATION
-  // ======================================
+  // =====================================
 
   async function copyConfiguration() {
     const summary = [
@@ -124,11 +122,7 @@ export default function Home() {
 
   return (
     <main>
-
-      {/* =================================
-          WEBSITE HEADER
-      ================================= */}
-
+      {/* HEADER */}
       <header className="header">
         <div className="brand">
           <img
@@ -151,12 +145,8 @@ export default function Home() {
 
       <div className="workspace">
 
-        {/* =================================
-            INTERACTIVE 3D VIEWER
-        ================================= */}
-
+        {/* 3D VIEWER */}
         <section className="visual">
-
           <div className="visualLabel eyebrow">
             01 / INTERACTIVE VIEW
           </div>
@@ -180,15 +170,10 @@ export default function Home() {
               3D4U / PRODUCT PREVIEW
             </span>
           </div>
-
         </section>
 
-        {/* =================================
-            CONFIGURATOR PANEL
-        ================================= */}
-
+        {/* CONFIGURATOR PANEL */}
         <section className="panel">
-
           <div className="eyebrow">
             3D4U PRINTED GOODS
           </div>
@@ -200,8 +185,7 @@ export default function Home() {
             a lamp that feels like you.
           </p>
 
-          {/* 01 - CHOOSE SHADE */}
-
+          {/* 01 — SHADE SHAPE */}
           <div className="section">
             <div className="sectionHeader">
               <b>01 / CHOOSE YOUR SHADE</b>
@@ -226,15 +210,13 @@ export default function Home() {
                   <span className="optionNum">
                     {String(index + 1).padStart(2, "0")}
                   </span>
-
                   <span>{name}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* 02 - SHADE COLOR */}
-
+          {/* 02 — SHADE COLOR */}
           <div className="section">
             <div className="sectionHeader">
               <b>02 / SHADE COLOR</b>
@@ -264,9 +246,7 @@ export default function Home() {
                   title={color.name}
                   aria-label={`Shade color ${color.name}`}
                   aria-pressed={shadeColor === index}
-                  style={{
-                    flexShrink: 0,
-                  }}
+                  style={{ flexShrink: 0 }}
                 >
                   <span
                     style={{
@@ -278,8 +258,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* 03 - CHOOSE BASE */}
-
+          {/* 03 — BASE SHAPE */}
           <div className="section">
             <div className="sectionHeader">
               <b>03 / CHOOSE YOUR BASE</b>
@@ -304,15 +283,13 @@ export default function Home() {
                   <span className="optionNum">
                     {String(index + 1).padStart(2, "0")}
                   </span>
-
                   <span>{name}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* 04 - BASE COLOR */}
-
+          {/* 04 — BASE COLOR */}
           <div className="section">
             <div className="sectionHeader">
               <b>04 / BASE COLOR</b>
@@ -342,9 +319,7 @@ export default function Home() {
                   title={color.name}
                   aria-label={`Base color ${color.name}`}
                   aria-pressed={baseColor === index}
-                  style={{
-                    flexShrink: 0,
-                  }}
+                  style={{ flexShrink: 0 }}
                 >
                   <span
                     style={{
@@ -356,24 +331,17 @@ export default function Home() {
             </div>
           </div>
 
-          {/* =================================
-              05 - PERSONALIZATION
-          ================================= */}
-
+          {/* 05 — OPTIONAL PERSONALIZATION */}
           <div className="section">
-
             <div className="sectionHeader">
               <b>05 / PERSONALIZE YOUR LAMP</b>
 
               <span>
-                {personalizationEnabled
-                  ? "ON"
-                  : "OFF"}
+                {personalizationEnabled ? "ON" : "OFF"}
               </span>
             </div>
 
             {/* ON/OFF TOGGLE */}
-
             <label
               style={{
                 display: "flex",
@@ -396,7 +364,6 @@ export default function Home() {
                   setPersonalizationEnabled(
                     event.target.checked
                   );
-
                   setCopied(false);
                 }}
                 style={{
@@ -409,14 +376,10 @@ export default function Home() {
               />
             </label>
 
-            {/* NAME INPUT ONLY WHEN ON */}
-
+            {/* NAME INPUT — VISIBLE ONLY WHEN ON */}
             {personalizationEnabled && (
-              <div
-                style={{
-                  marginTop: "20px",
-                }}
-              >
+              <div style={{ marginTop: "20px" }}>
+
                 <label
                   htmlFor="lamp-name"
                   style={{
@@ -439,7 +402,6 @@ export default function Home() {
                     setPersonalizedName(
                       event.target.value
                     );
-
                     setCopied(false);
                   }}
                   style={{
@@ -479,19 +441,15 @@ export default function Home() {
                     marginTop: "6px",
                   }}
                 >
-                  Your lettering automatically adjusts
-                  to fit your selected cover.
-                  Rotate the lamp underneath to view it.
+                  The lettering adjusts to fit the
+                  selected cover. Rotate the lamp
+                  underneath to view your name.
                 </p>
-
               </div>
             )}
           </div>
 
-          {/* =================================
-              CONFIGURATION SUMMARY
-          ================================= */}
-
+          {/* YOUR CREATION */}
           <div className="section">
             <div className="sectionHeader">
               <b>YOUR CREATION</b>
@@ -500,9 +458,7 @@ export default function Home() {
 
             <div className="summary">
               <strong>
-                {SHADES[shade]}
-                {" + "}
-                {BASES[base]}
+                {SHADES[shade]} + {BASES[base]}
               </strong>
 
               <small>
@@ -516,7 +472,6 @@ export default function Home() {
                   Debossed name: {activeName}
                 </small>
               )}
-
             </div>
 
             <button
@@ -535,7 +490,6 @@ export default function Home() {
           </div>
 
         </section>
-
       </div>
     </main>
   );
