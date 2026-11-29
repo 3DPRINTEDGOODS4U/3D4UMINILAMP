@@ -5,7 +5,7 @@ import { useState } from "react";
 import LampViewer from "../components/LampViewer";
 
 // =====================================
-// 3D4U FILAMENT COLORS
+// FILAMENT COLORS
 // =====================================
 
 const COMMON_COLORS = [
@@ -36,20 +36,9 @@ const BASE_ONLY_COLORS = [
 ];
 
 const SHADE_COLORS = COMMON_COLORS;
-const BASE_COLORS = [
-  ...COMMON_COLORS,
-  ...BASE_ONLY_COLORS,
-];
+const BASE_COLORS = [...COMMON_COLORS, ...BASE_ONLY_COLORS];
 
-// =====================================
-// 3D4U LAMP SHAPES
-// =====================================
-
-const BASES = [
-  "CONE",
-  "CYLINDER",
-  "CLOUD",
-];
+const BASES = ["CONE", "CYLINDER", "CLOUD"];
 
 const SHADES = [
   "3TREE",
@@ -59,46 +48,47 @@ const SHADES = [
   "HONEYCOMB",
 ];
 
+const INSTAGRAM_DM = "https://ig.me/m/3d___4u";
+const INSTAGRAM_PROFILE = "https://www.instagram.com/3d___4u/";
+
 // =====================================
-// MAIN CONFIGURATOR
+// MAIN PAGE
 // =====================================
 
 export default function Home() {
   const [base, setBase] = useState(0);
   const [shade, setShade] = useState(0);
-
   const [baseColor, setBaseColor] = useState(16);
   const [shadeColor, setShadeColor] = useState(2);
 
-  // Optional personalization, OFF by default
-  const [
-    personalizationEnabled,
-    setPersonalizationEnabled,
-  ] = useState(false);
+  const [personalizationEnabled, setPersonalizationEnabled] =
+    useState(false);
 
-  const [
-    personalizedName,
-    setPersonalizedName,
-  ] = useState("");
+  const [personalizedName, setPersonalizedName] =
+    useState("");
 
-  const [copied, setCopied] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [orderReady, setOrderReady] = useState(false);
+  const [orderMessage, setOrderMessage] = useState("");
+  const [orderError, setOrderError] = useState("");
 
   const selectedBaseColor = BASE_COLORS[baseColor];
   const selectedShadeColor = SHADE_COLORS[shadeColor];
 
-  // Only send the name when personalization is ON
   const activeName = personalizationEnabled
     ? personalizedName.trim()
     : "";
 
-  // =====================================
-  // COPY CONFIGURATION
-  // =====================================
+  function configurationChanged() {
+    setOrderReady(false);
+    setOrderError("");
+    setOrderMessage("");
+  }
 
-  async function copyConfiguration() {
-    const summary = [
+  function getOrderDetails() {
+    return [
       "3D4U PRINTED GOODS",
-      "MY CUSTOM LAMP",
+      "CUSTOM MINI LAMP ORDER",
       "",
       `Shade: ${SHADES[shade]}`,
       `Shade Color: ${selectedShadeColor.name}`,
@@ -110,13 +100,204 @@ export default function Home() {
       "",
       `Personalization: ${activeName || "None"}`,
       `Deboss Depth: ${activeName ? "2 mm" : "N/A"}`,
+      "",
+      "Please confirm the price and availability.",
     ].join("\n");
+  }
+
+  // =====================================
+  // GENERATE ORDER IMAGE
+  // =====================================
+
+  async function sendMyOrder() {
+    if (preparing) return;
+
+    setPreparing(true);
+    setOrderReady(false);
+    setOrderError("");
 
     try {
-      await navigator.clipboard.writeText(summary);
-      setCopied(true);
-    } catch {
-      alert("Unable to copy configuration.");
+      // The viewer is the WebGL canvas.
+      const viewer = document.querySelector<HTMLCanvasElement>(
+        ".canvas canvas"
+      );
+
+      if (!viewer) {
+        throw new Error("The 3D lamp viewer is not available.");
+      }
+
+      const details = getOrderDetails();
+
+      const width = 1200;
+      const height = 1450;
+
+      const image = document.createElement("canvas");
+      image.width = width;
+      image.height = height;
+
+      const ctx = image.getContext("2d");
+
+      if (!ctx) {
+        throw new Error("Unable to create order image.");
+      }
+
+      // Background
+      ctx.fillStyle = "#080808";
+      ctx.fillRect(0, 0, width, height);
+
+      // Header
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 46px Arial";
+      ctx.fillText("3D4U PRINTED GOODS", 64, 85);
+
+      ctx.fillStyle = "#BCA681";
+      ctx.font = "22px Arial";
+      ctx.fillText("YOUR CUSTOM MINI LAMP", 65, 127);
+
+      // Capture the current camera angle.
+      const imageX = 65;
+      const imageY = 160;
+      const imageWidth = 1070;
+      const imageHeight = 790;
+
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(
+        imageX,
+        imageY,
+        imageWidth,
+        imageHeight
+      );
+
+      // Fit the viewer without distortion.
+      const scale = Math.min(
+        imageWidth / viewer.width,
+        imageHeight / viewer.height
+      );
+
+      const drawWidth = viewer.width * scale;
+      const drawHeight = viewer.height * scale;
+
+      ctx.drawImage(
+        viewer,
+        imageX + (imageWidth - drawWidth) / 2,
+        imageY + (imageHeight - drawHeight) / 2,
+        drawWidth,
+        drawHeight
+      );
+
+      // Separator
+      ctx.fillStyle = "#333333";
+      ctx.fillRect(65, 980, 1070, 2);
+
+      // Order details in two columns.
+      const leftX = 65;
+      const rightX = 655;
+
+      function label(
+        text: string,
+        x: number,
+        y: number
+      ) {
+        ctx!.font = "20px Arial";
+        ctx!.fillStyle = "#999999";
+        ctx!.fillText(text, x, y);
+      }
+
+      function value(
+        text: string,
+        x: number,
+        y: number
+      ) {
+        ctx!.font = "bold 30px Arial";
+        ctx!.fillStyle = "#FFFFFF";
+        ctx!.fillText(text, x, y);
+      }
+
+      label("SHADE", leftX, 1035);
+      value(SHADES[shade], leftX, 1075);
+
+      label("SHADE COLOR", rightX, 1035);
+      value(selectedShadeColor.name, rightX, 1075);
+
+      label("BASE", leftX, 1145);
+      value(BASES[base], leftX, 1185);
+
+      label("BASE COLOR", rightX, 1145);
+      value(selectedBaseColor.name, rightX, 1185);
+
+      label("PERSONALIZATION", leftX, 1255);
+      value(activeName || "NONE", leftX, 1295);
+
+      label("LETTERING", rightX, 1255);
+      value(
+        activeName ? "2 MM DEBOSSED" : "NONE",
+        rightX,
+        1295
+      );
+
+      ctx.fillStyle = "#333333";
+      ctx.fillRect(65, 1340, 1070, 2);
+
+      ctx.fillStyle = "#BCA681";
+      ctx.font = "23px Arial";
+      ctx.fillText(
+        "DESIGNED BY YOU. MADE BY 3D4U.",
+        65,
+        1395
+      );
+
+      // Convert image into a downloadable PNG.
+      const blob = await new Promise<Blob>(
+        (resolve, reject) => {
+          image.toBlob((result) => {
+            if (result) {
+              resolve(result);
+            } else {
+              reject(new Error("Unable to export PNG."));
+            }
+          }, "image/png");
+        }
+      );
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `3D4U-${SHADES[shade]}-${BASES[base]}-ORDER.png`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 15000);
+
+      // Copy the detailed order text.
+      let copied = false;
+
+      try {
+        await navigator.clipboard.writeText(details);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+
+      setOrderMessage(
+        copied
+          ? "Your order image has been downloaded and the details copied. Open Instagram, attach the image, paste your details, and send."
+          : "Your order image has been downloaded. Copy the details below, then attach the image and send both through Instagram."
+      );
+
+      setOrderReady(true);
+    } catch (error) {
+      console.error(error);
+
+      setOrderError(
+        "Could not capture your lamp. Please refresh the page and try again."
+      );
+    } finally {
+      setPreparing(false);
     }
   }
 
@@ -144,7 +325,6 @@ export default function Home() {
       </header>
 
       <div className="workspace">
-
         {/* 3D VIEWER */}
         <section className="visual">
           <div className="visualLabel eyebrow">
@@ -165,14 +345,11 @@ export default function Home() {
             <span>
               DRAG TO ROTATE · SCROLL TO ZOOM
             </span>
-
-            <span>
-              3D4U / PRODUCT PREVIEW
-            </span>
+            <span>3D4U / PRODUCT PREVIEW</span>
           </div>
         </section>
 
-        {/* CONFIGURATOR PANEL */}
+        {/* CONFIGURATION PANEL */}
         <section className="panel">
           <div className="eyebrow">
             3D4U PRINTED GOODS
@@ -185,7 +362,7 @@ export default function Home() {
             a lamp that feels like you.
           </p>
 
-          {/* 01 — SHADE SHAPE */}
+          {/* 01 SHADE */}
           <div className="section">
             <div className="sectionHeader">
               <b>01 / CHOOSE YOUR SHADE</b>
@@ -203,7 +380,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setShade(index);
-                    setCopied(false);
+                    configurationChanged();
                   }}
                   aria-pressed={shade === index}
                 >
@@ -216,7 +393,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* 02 — SHADE COLOR */}
+          {/* 02 SHADE COLOR */}
           <div className="section">
             <div className="sectionHeader">
               <b>02 / SHADE COLOR</b>
@@ -241,7 +418,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setShadeColor(index);
-                    setCopied(false);
+                    configurationChanged();
                   }}
                   title={color.name}
                   aria-label={`Shade color ${color.name}`}
@@ -258,7 +435,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* 03 — BASE SHAPE */}
+          {/* 03 BASE */}
           <div className="section">
             <div className="sectionHeader">
               <b>03 / CHOOSE YOUR BASE</b>
@@ -276,7 +453,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setBase(index);
-                    setCopied(false);
+                    configurationChanged();
                   }}
                   aria-pressed={base === index}
                 >
@@ -289,7 +466,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* 04 — BASE COLOR */}
+          {/* 04 BASE COLOR */}
           <div className="section">
             <div className="sectionHeader">
               <b>04 / BASE COLOR</b>
@@ -314,7 +491,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setBaseColor(index);
-                    setCopied(false);
+                    configurationChanged();
                   }}
                   title={color.name}
                   aria-label={`Base color ${color.name}`}
@@ -331,17 +508,15 @@ export default function Home() {
             </div>
           </div>
 
-          {/* 05 — OPTIONAL PERSONALIZATION */}
+          {/* 05 PERSONALIZATION */}
           <div className="section">
             <div className="sectionHeader">
               <b>05 / PERSONALIZE YOUR LAMP</b>
-
               <span>
                 {personalizationEnabled ? "ON" : "OFF"}
               </span>
             </div>
 
-            {/* ON/OFF TOGGLE */}
             <label
               style={{
                 display: "flex",
@@ -353,9 +528,7 @@ export default function Home() {
                 fontSize: "13px",
               }}
             >
-              <span>
-                Add a personalized name
-              </span>
+              <span>Add a personalized name</span>
 
               <input
                 type="checkbox"
@@ -364,7 +537,7 @@ export default function Home() {
                   setPersonalizationEnabled(
                     event.target.checked
                   );
-                  setCopied(false);
+                  configurationChanged();
                 }}
                 style={{
                   width: "22px",
@@ -376,10 +549,8 @@ export default function Home() {
               />
             </label>
 
-            {/* NAME INPUT — VISIBLE ONLY WHEN ON */}
             {personalizationEnabled && (
               <div style={{ marginTop: "20px" }}>
-
                 <label
                   htmlFor="lamp-name"
                   style={{
@@ -399,10 +570,8 @@ export default function Home() {
                   maxLength={14}
                   placeholder="Your name"
                   onChange={(event) => {
-                    setPersonalizedName(
-                      event.target.value
-                    );
-                    setCopied(false);
+                    setPersonalizedName(event.target.value);
+                    configurationChanged();
                   }}
                   style={{
                     boxSizing: "border-box",
@@ -432,24 +601,11 @@ export default function Home() {
                   {" · "}
                   2 mm debossed
                 </p>
-
-                <p
-                  style={{
-                    fontSize: "11px",
-                    color: "#999999",
-                    lineHeight: 1.7,
-                    marginTop: "6px",
-                  }}
-                >
-                  The lettering adjusts to fit the
-                  selected cover. Rotate the lamp
-                  underneath to view your name.
-                </p>
               </div>
             )}
           </div>
 
-          {/* YOUR CREATION */}
+          {/* ORDER SUMMARY */}
           <div className="section">
             <div className="sectionHeader">
               <b>YOUR CREATION</b>
@@ -474,21 +630,135 @@ export default function Home() {
               )}
             </div>
 
+            {/* NEW ORDER BUTTON */}
             <button
               type="button"
               className="primary"
-              onClick={copyConfiguration}
+              onClick={sendMyOrder}
+              disabled={preparing}
             >
-              {copied
-                ? "CONFIGURATION COPIED ✓"
-                : "COPY MY CONFIGURATION"}
+              {preparing
+                ? "PREPARING YOUR ORDER..."
+                : "SEND MY ORDER"}
             </button>
+
+            {orderError && (
+              <p
+                role="alert"
+                style={{
+                  color: "#FF7777",
+                  fontSize: "12px",
+                  marginTop: "14px",
+                }}
+              >
+                {orderError}
+              </p>
+            )}
+
+            {orderReady && (
+              <div
+                style={{
+                  marginTop: "20px",
+                  padding: "18px",
+                  border: "1px solid #444444",
+                  borderRadius: "5px",
+                }}
+              >
+                <p
+                  style={{
+                    fontSize: "13px",
+                    lineHeight: 1.6,
+                    color: "#eeeeee",
+                    marginBottom: "16px",
+                  }}
+                >
+                  {orderMessage}
+                </p>
+
+                <a
+                  href={INSTAGRAM_DM}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "block",
+                    padding: "15px",
+                    background: "#eeeeee",
+                    color: "#111111",
+                    textAlign: "center",
+                    textDecoration: "none",
+                    fontWeight: "bold",
+                    fontSize: "12px",
+                    letterSpacing: "1px",
+                  }}
+                >
+                  OPEN INSTAGRAM DM
+                </a>
+
+                <a
+                  href={INSTAGRAM_PROFILE}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "block",
+                    color: "#aaaaaa",
+                    textAlign: "center",
+                    marginTop: "12px",
+                    fontSize: "12px",
+                  }}
+                >
+                  Visit @3d___4u profile
+                </a>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        getOrderDetails()
+                      );
+                      setOrderMessage(
+                        "Order details copied! Attach the downloaded image and paste the text into Instagram."
+                      );
+                    } catch {
+                      setOrderMessage(
+                        "Please copy the order details shown below manually."
+                      );
+                    }
+                  }}
+                  style={{
+                    display: "block",
+                    marginTop: "14px",
+                    width: "100%",
+                    padding: "12px",
+                    color: "#FFFFFF",
+                    background: "transparent",
+                    border: "1px solid #555555",
+                    cursor: "pointer",
+                  }}
+                >
+                  COPY ORDER DETAILS AGAIN
+                </button>
+
+                <pre
+                  style={{
+                    color: "#aaaaaa",
+                    fontFamily: "monospace",
+                    fontSize: "11px",
+                    lineHeight: 1.7,
+                    whiteSpace: "pre-wrap",
+                    overflowWrap: "anywhere",
+                    marginTop: "16px",
+                  }}
+                >
+                  {getOrderDetails()}
+                </pre>
+              </div>
+            )}
 
             <p className="fineprint">
               Designed by you. Made by 3D4U.
             </p>
           </div>
-
         </section>
       </div>
     </main>
