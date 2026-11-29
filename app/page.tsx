@@ -4,13 +4,61 @@
 import { useState } from "react";
 import LampViewer from "../components/LampViewer";
 
-const COLORS = [
-  { name: "Ivory", hex: "#F2EEDF" },
-  { name: "Sand", hex: "#C8A783" },
-  { name: "Terracotta", hex: "#BC806E" },
-  { name: "Sage", hex: "#A4B39B" },
-  { name: "Charcoal", hex: "#41464B" },
+// ======================================
+// SHADE COLORS — 17 AVAILABLE
+// ======================================
+
+const SHADE_COLORS = [
+  { name: "Translucent Light Blue", hex: "#61B0FF" },
+  { name: "Translucent Orange", hex: "#FF911A" },
+  { name: "Translucent Clear", hex: "#F5F5F5" },
+  { name: "Translucent Gray", hex: "#929497" },
+  { name: "White", hex: "#E3E4D4" },
+  { name: "Fire Engine Red", hex: "#912835" },
+  { name: "Yellow", hex: "#FCE300" },
+  { name: "Orange", hex: "#FF821B" },
+  { name: "Blue", hex: "#001489" },
+  { name: "Very Peri", hex: "#6667AB" },
+  { name: "Sakura Pink", hex: "#E8AFCF" },
+  { name: "Hot Pink", hex: "#FF38A0" },
+  { name: "Peak Green", hex: "#38D844" },
+  { name: "Pine Green", hex: "#43634E" },
+  { name: "Raspberry Blue", hex: "#5472D0" },
+  { name: "Arctic Teal", hex: "#61BCC3" },
+  { name: "Bone White", hex: "#C7B494" },
 ];
+
+// ======================================
+// BASE COLORS — 21 AVAILABLE
+// ======================================
+
+const BASE_COLORS = [
+  { name: "Translucent Clear", hex: "#F5F5F5" },
+  { name: "Very Peri", hex: "#6667AB" },
+  { name: "Fire Engine Red", hex: "#912835" },
+  { name: "Orange", hex: "#FF821B" },
+  { name: "Light Brown", hex: "#C99367" },
+  { name: "Gold", hex: "#EDA10F" },
+  { name: "Peak Green", hex: "#38D844" },
+  { name: "Pine Green", hex: "#43634E" },
+  { name: "Bone White", hex: "#C7B494" },
+  { name: "White", hex: "#E3E4D4" },
+  { name: "Black", hex: "#272729" },
+  { name: "Translucent Gray", hex: "#929497" },
+  { name: "Raspberry Blue", hex: "#5472D0" },
+  { name: "Muted Terracotta", hex: "#C06443" },
+  { name: "Hot Pink", hex: "#FF38A0" },
+  { name: "Arctic Teal", hex: "#61BCC3" },
+  { name: "Sakura Pink", hex: "#E8AFCF" },
+  { name: "Yellow", hex: "#FCE300" },
+  { name: "Blue", hex: "#001489" },
+  { name: "Translucent Light Blue", hex: "#61B0FF" },
+  { name: "Translucent Orange", hex: "#FF911A" },
+];
+
+// ======================================
+// YOUR CUSTOM SHAPE NAMES
+// ======================================
 
 const BASES = [
   { name: "CONE" },
@@ -26,31 +74,50 @@ const SHADES = [
   { name: "HONEYCOMB" },
 ];
 
+// ======================================
+// MAIN CONFIGURATOR
+// ======================================
+
 export default function Home() {
   const [base, setBase] = useState(0);
   const [shade, setShade] = useState(0);
 
-  const [baseColor, setBaseColor] = useState(1);
-  const [shadeColor, setShadeColor] = useState(0);
+  const [baseColor, setBaseColor] = useState(8);
+  const [shadeColor, setShadeColor] = useState(2);
 
   const [lit, setLit] = useState(true);
+  const [copied, setCopied] = useState(false);
 
-  function copyConfiguration() {
+  const selectedBaseColor = BASE_COLORS[baseColor];
+  const selectedShadeColor = SHADE_COLORS[shadeColor];
+
+  async function copyConfiguration() {
     const summary = [
       "3D4U Printed Goods",
       "My Custom Lamp",
+      "",
       `Shade: ${SHADES[shade].name}`,
-      `Shade Color: ${COLORS[shadeColor].name}`,
+      `Shade Color: ${selectedShadeColor.name}`,
+      `Shade HEX: ${selectedShadeColor.hex}`,
+      "",
       `Base: ${BASES[base].name}`,
-      `Base Color: ${COLORS[baseColor].name}`,
+      `Base Color: ${selectedBaseColor.name}`,
+      `Base HEX: ${selectedBaseColor.hex}`,
+      "",
       `Light: ${lit ? "ON" : "OFF"}`,
     ].join("\n");
 
-    navigator.clipboard.writeText(summary);
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopied(true);
+    } catch {
+      alert("Unable to copy configuration.");
+    }
   }
 
   return (
     <main>
+
       {/* HEADER */}
       <header className="header">
         <div className="brand">
@@ -73,7 +140,8 @@ export default function Home() {
       </header>
 
       <div className="workspace">
-        {/* LEFT SIDE — 3D VIEWER */}
+
+        {/* 3D VIEWER */}
         <section className="visual">
           <div className="visualLabel eyebrow">
             01 / INTERACTIVE VIEW
@@ -83,8 +151,8 @@ export default function Home() {
             <LampViewer
               base={base}
               shade={shade}
-              baseColor={COLORS[baseColor].hex}
-              shadeColor={COLORS[shadeColor].hex}
+              baseColor={selectedBaseColor.hex}
+              shadeColor={selectedShadeColor.hex}
               lit={lit}
             />
           </div>
@@ -95,6 +163,7 @@ export default function Home() {
             </span>
 
             <button
+              type="button"
               className="textButton"
               onClick={() => setLit(!lit)}
             >
@@ -103,8 +172,9 @@ export default function Home() {
           </div>
         </section>
 
-        {/* RIGHT SIDE — CONFIGURATOR */}
+        {/* CONFIGURATOR PANEL */}
         <section className="panel">
+
           <div className="eyebrow">
             3D4U PRINTED GOODS
           </div>
@@ -116,7 +186,7 @@ export default function Home() {
             a lamp that feels like you.
           </p>
 
-          {/* 01 — SHADE SELECTION */}
+          {/* 01 — SHADE SHAPE */}
           <div className="section">
             <div className="sectionHeader">
               <b>01 / CHOOSE YOUR SHADE</b>
@@ -127,11 +197,16 @@ export default function Home() {
               {SHADES.map((item, index) => (
                 <button
                   key={item.name}
+                  type="button"
                   className={
                     "option" +
                     (shade === index ? " active" : "")
                   }
-                  onClick={() => setShade(index)}
+                  onClick={() => {
+                    setShade(index);
+                    setCopied(false);
+                  }}
+                  aria-pressed={shade === index}
                 >
                   <span className="optionNum">
                     {String(index + 1).padStart(2, "0")}
@@ -146,22 +221,33 @@ export default function Home() {
           <div className="section">
             <div className="sectionHeader">
               <b>02 / SHADE COLOR</b>
-              <span>{COLORS[shadeColor].name}</span>
+              <span>{selectedShadeColor.name}</span>
             </div>
 
-            <div className="swatches">
-              {COLORS.map((color, index) => (
+            <div
+              className="swatches"
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "10px",
+              }}
+            >
+              {SHADE_COLORS.map((color, index) => (
                 <button
                   key={color.name}
+                  type="button"
                   className={
                     "swatch" +
                     (shadeColor === index ? " active" : "")
                   }
-                  onClick={() => setShadeColor(index)}
+                  onClick={() => {
+                    setShadeColor(index);
+                    setCopied(false);
+                  }}
                   title={color.name}
-                  aria-label={
-                    `Shade color ${color.name}`
-                  }
+                  aria-label={`Shade color ${color.name}`}
+                  aria-pressed={shadeColor === index}
+                  style={{ flexShrink: 0 }}
                 >
                   <span
                     style={{
@@ -173,7 +259,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* 03 — BASE SELECTION */}
+          {/* 03 — BASE SHAPE */}
           <div className="section">
             <div className="sectionHeader">
               <b>03 / CHOOSE YOUR BASE</b>
@@ -184,11 +270,16 @@ export default function Home() {
               {BASES.map((item, index) => (
                 <button
                   key={item.name}
+                  type="button"
                   className={
                     "option" +
                     (base === index ? " active" : "")
                   }
-                  onClick={() => setBase(index)}
+                  onClick={() => {
+                    setBase(index);
+                    setCopied(false);
+                  }}
+                  aria-pressed={base === index}
                 >
                   <span className="optionNum">
                     {String(index + 1).padStart(2, "0")}
@@ -203,22 +294,33 @@ export default function Home() {
           <div className="section">
             <div className="sectionHeader">
               <b>04 / BASE COLOR</b>
-              <span>{COLORS[baseColor].name}</span>
+              <span>{selectedBaseColor.name}</span>
             </div>
 
-            <div className="swatches">
-              {COLORS.map((color, index) => (
+            <div
+              className="swatches"
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "10px",
+              }}
+            >
+              {BASE_COLORS.map((color, index) => (
                 <button
                   key={color.name}
+                  type="button"
                   className={
                     "swatch" +
                     (baseColor === index ? " active" : "")
                   }
-                  onClick={() => setBaseColor(index)}
+                  onClick={() => {
+                    setBaseColor(index);
+                    setCopied(false);
+                  }}
                   title={color.name}
-                  aria-label={
-                    `Base color ${color.name}`
-                  }
+                  aria-label={`Base color ${color.name}`}
+                  aria-pressed={baseColor === index}
+                  style={{ flexShrink: 0 }}
                 >
                   <span
                     style={{
@@ -239,27 +341,33 @@ export default function Home() {
 
             <div className="summary">
               <strong>
-                {SHADES[shade].name} + {BASES[base].name}
+                {SHADES[shade].name}
+                {" + "}
+                {BASES[base].name}
               </strong>
 
               <small>
-                Shade: {COLORS[shadeColor].name}
+                Shade: {selectedShadeColor.name}
                 {" · "}
-                Base: {COLORS[baseColor].name}
+                Base: {selectedBaseColor.name}
               </small>
             </div>
 
             <button
+              type="button"
               className="primary"
               onClick={copyConfiguration}
             >
-              COPY MY CONFIGURATION
+              {copied
+                ? "CONFIGURATION COPIED ✓"
+                : "COPY MY CONFIGURATION"}
             </button>
 
             <p className="fineprint">
               Designed by you. Made by 3D4U.
             </p>
           </div>
+
         </section>
       </div>
     </main>
