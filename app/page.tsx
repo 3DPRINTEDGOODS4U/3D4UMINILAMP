@@ -13,17 +13,17 @@ const COLORS = [
 ];
 
 const BASES = [
-  { name: "Base 01" },
-  { name: "Base 02" },
-  { name: "Base 03" },
+  { name: "CONE" },
+  { name: "CYLINDER" },
+  { name: "CLOUD" },
 ];
 
 const SHADES = [
-  { name: "Shade 01" },
-  { name: "Shade 02" },
-  { name: "Shade 03" },
-  { name: "Shade 04" },
-  { name: "Shade 05" },
+  { name: "3TREE" },
+  { name: "2TREE" },
+  { name: "2TOTEM" },
+  { name: "3TOTEM" },
+  { name: "HONEYCOMB" },
 ];
 
 export default function Home() {
