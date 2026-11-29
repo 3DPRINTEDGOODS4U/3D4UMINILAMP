@@ -10,7 +10,6 @@ import {
 
 import { Canvas, useLoader } from "@react-three/fiber";
 import { OrbitControls, useGLTF } from "@react-three/drei";
-
 import * as THREE from "three";
 
 import {
@@ -23,9 +22,9 @@ import { TTFLoader } from "three/examples/jsm/loaders/TTFLoader.js";
 import { Font } from "three/examples/jsm/loaders/FontLoader.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
 
-// =====================================
-// 3D4U MODEL FILES
-// =====================================
+// ======================================
+// 3D4U MODELS
+// ======================================
 
 const BASE_FILES = [
   "/models/base-01.glb",
@@ -41,23 +40,24 @@ const SHADE_FILES = [
   "/models/shade-05.glb",
 ];
 
-// CONE gets cone cover.
-// CYLINDER and CLOUD share the other cover.
 const COVER_FILES = [
   "/models/cone-cover.glb",
   "/models/cylinder-cloud-cover.glb",
   "/models/cylinder-cloud-cover.glb",
 ];
 
-// =====================================
-// MODEL ALIGNMENT
-// =====================================
+// ======================================
+// ALIGNMENT
+// ======================================
 
-const BASE_HEIGHTS = [0.3551, 0.345, 0.3449];
+const BASE_HEIGHTS = [
+  0.3551,
+  0.345,
+  0.3449,
+];
 
 const SHADE_OVERLAP = 0.10;
 
-// Rotate cover into a horizontal position.
 const COVER_ROTATION: [number, number, number] = [
   Math.PI / 2,
   0,
@@ -66,32 +66,33 @@ const COVER_ROTATION: [number, number, number] = [
 
 const COVER_VERTICAL_OFFSET = 0;
 
-// =====================================
-// PERSONALIZATION SETTINGS
-// =====================================
+// ======================================
+// PERSONALIZATION
+// ======================================
 
-// Your uploaded font.
-const FONT_URL = "/fonts/UniNeue-Trial-Bold.ttf";
+const FONT_URL =
+  "/fonts/UniNeue-Trial-Bold.ttf";
 
-// All measurements below assume GLB units are meters.
-
-// Actual recessed depth: 2 mm.
+// Intended recess depth in meters.
+// Verify model scale before manufacturing.
 const DEBOSS_DEPTH = 0.002;
 
-// Extra cutter travel outside the surface.
 const CUTTER_OVERLAP = 0.001;
 
-// Maximum lettering widths.
-// CONE = 43 mm
-// CYLINDER/CLOUD = 36 mm
-const NAME_WIDTHS = [0.043, 0.036, 0.036];
+// NEW: Text size is now relative
+// to the actual cover dimensions.
+//
+// Name may occupy up to 70%
+// of the cover diameter.
+const NAME_WIDTH_RATIO = 0.70;
 
-// Maximum lettering height = 10 mm.
-const NAME_MAX_HEIGHT = 0.010;
+// Maximum text height:
+// 20% of the cover diameter.
+const NAME_HEIGHT_RATIO = 0.20;
 
-// =====================================
-// TRANSLUCENT COLORS
-// =====================================
+// ======================================
+// MATERIALS
+// ======================================
 
 const TRANSLUCENT_OPACITY: Record<string, number> = {
   "#F5F5F5": 0.65,
@@ -104,35 +105,35 @@ function opacityFor(hex: string): number {
   return TRANSLUCENT_OPACITY[hex.toUpperCase()] ?? 1;
 }
 
-// =====================================
-// MATERIALS
-// =====================================
-
-type MaterialType = "base" | "shade" | "cover";
+type MaterialType =
+  | "base"
+  | "shade"
+  | "cover";
 
 function makeMaterial(
   color: string,
   type: MaterialType
-): THREE.MeshPhysicalMaterial {
+) {
   const opacity = opacityFor(color);
   const translucent = opacity < 1;
 
   return new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(color),
-    roughness: type === "shade" ? 0.76 : 0.84,
+    roughness:
+      type === "shade" ? 0.76 : 0.84,
     metalness: 0,
     side: THREE.DoubleSide,
     transparent: translucent,
     opacity,
     depthWrite: !translucent,
-    emissive: new THREE.Color("#000000"),
+    emissive: "#000000",
     emissiveIntensity: 0,
   });
 }
 
-// =====================================
+// ======================================
 // TYPES
-// =====================================
+// ======================================
 
 type LampProps = {
   base: number;
@@ -148,9 +149,9 @@ type PartProps = {
   type: "base" | "shade";
 };
 
-// =====================================
-// STANDARD SHADE AND BASE
-// =====================================
+// ======================================
+// BASE AND SHADE
+// ======================================
 
 function Part({
   url,
@@ -163,7 +164,9 @@ function Part({
     const copy = scene.clone(true);
 
     copy.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return;
+      if (!(object instanceof THREE.Mesh)) {
+        return;
+      }
 
       const geometry = object.geometry.clone();
 
@@ -172,7 +175,11 @@ function Part({
       }
 
       object.geometry = geometry;
-      object.material = makeMaterial(color, type);
+
+      object.material = makeMaterial(
+        color,
+        type
+      );
 
       object.castShadow = false;
       object.receiveShadow = false;
@@ -189,13 +196,16 @@ function Part({
   useEffect(() => {
     return () => {
       model.traverse((object) => {
-        if (!(object instanceof THREE.Mesh)) return;
+        if (!(object instanceof THREE.Mesh)) {
+          return;
+        }
 
         object.geometry.dispose();
 
-        const materials = Array.isArray(object.material)
-          ? object.material
-          : [object.material];
+        const materials =
+          Array.isArray(object.material)
+            ? object.material
+            : [object.material];
 
         materials.forEach((material) => {
           material.dispose();
@@ -207,23 +217,47 @@ function Part({
   return <primitive object={model} />;
 }
 
-// =====================================
-// CREATE 3D LETTER CUTTER
-// =====================================
+// ======================================
+// AUTO-FITTING NAME CUTTER
+// ======================================
 
 function createNameCutter(
   name: string,
   font: Font,
-  base: number,
   coverBounds: THREE.Box3
 ): THREE.BufferGeometry | null {
-  const cutterDepth =
-    DEBOSS_DEPTH + CUTTER_OVERLAP;
+  if (!name) return null;
+
+  // Measure actual cover dimensions.
+  const coverSize = new THREE.Vector3();
+
+  coverBounds.getSize(coverSize);
+
+  const coverDiameter = Math.min(
+    coverSize.x,
+    coverSize.y
+  );
+
+  if (coverDiameter <= 0) {
+    return null;
+  }
+
+  const maximumTextWidth =
+    coverDiameter * NAME_WIDTH_RATIO;
+
+  const maximumTextHeight =
+    coverDiameter * NAME_HEIGHT_RATIO;
+
+  // Start with lettering large enough
+  // for the actual cover geometry.
+  const initialFontSize =
+    maximumTextHeight;
 
   const geometry = new TextGeometry(name, {
     font,
-    size: NAME_MAX_HEIGHT,
-    depth: cutterDepth,
+    size: initialFontSize,
+    depth:
+      DEBOSS_DEPTH + CUTTER_OVERLAP,
     curveSegments: 6,
     bevelEnabled: false,
   });
@@ -235,63 +269,73 @@ function createNameCutter(
     return null;
   }
 
-  const bounds = geometry.boundingBox;
+  const originalBounds = geometry.boundingBox;
 
-  const textWidth =
-    bounds.max.x - bounds.min.x;
+  const originalWidth =
+    originalBounds.max.x -
+    originalBounds.min.x;
 
-  const textHeight =
-    bounds.max.y - bounds.min.y;
+  const originalHeight =
+    originalBounds.max.y -
+    originalBounds.min.y;
 
-  // Automatically reduce font size when necessary.
+  // Fit the name inside both maximum
+  // width and maximum height.
+  //
+  // Short names stay large.
+  // Long names automatically shrink.
   const widthScale =
-    NAME_WIDTHS[base] /
-    Math.max(textWidth, 0.000001);
+    maximumTextWidth /
+    Math.max(originalWidth, 0.000001);
 
   const heightScale =
-    NAME_MAX_HEIGHT /
-    Math.max(textHeight, 0.000001);
+    maximumTextHeight /
+    Math.max(originalHeight, 0.000001);
 
-  const scale = Math.min(
+  const textScale = Math.min(
     1,
     widthScale,
     heightScale
   );
 
-  // Scale X and Y only.
-  // Keep the cutter depth at 3 mm,
-  // giving a 2 mm recess with 1 mm overrun.
-  geometry.scale(scale, scale, 1);
+  // Only scale lettering width and height.
+  // Preserve cutter depth.
+  geometry.scale(
+    textScale,
+    textScale,
+    1
+  );
 
   geometry.computeBoundingBox();
 
-  const fittedBounds = geometry.boundingBox!;
+  const fittedBounds =
+    geometry.boundingBox!;
 
-  // Center of cover.
+  // Center text on cover.
   const coverCenterX =
-    (coverBounds.min.x + coverBounds.max.x) / 2;
+    (coverBounds.min.x +
+      coverBounds.max.x) / 2;
 
   const coverCenterY =
-    (coverBounds.min.y + coverBounds.max.y) / 2;
+    (coverBounds.min.y +
+      coverBounds.max.y) / 2;
 
-  // Center of lettering.
-  const nameCenterX =
-    (fittedBounds.min.x + fittedBounds.max.x) / 2;
+  const textCenterX =
+    (fittedBounds.min.x +
+      fittedBounds.max.x) / 2;
 
-  const nameCenterY =
-    (fittedBounds.min.y + fittedBounds.max.y) / 2;
+  const textCenterY =
+    (fittedBounds.min.y +
+      fittedBounds.max.y) / 2;
 
-  // In the original cover coordinates,
-  // positive Z points toward the underside
-  // after the X-axis rotation.
-  //
-  // Start 2 mm below the surface.
+  // Recess into the outer underside face.
   const cutterStartZ =
-    coverBounds.max.z - DEBOSS_DEPTH;
+    coverBounds.max.z -
+    DEBOSS_DEPTH;
 
   geometry.translate(
-    coverCenterX - nameCenterX,
-    coverCenterY - nameCenterY,
+    coverCenterX - textCenterX,
+    coverCenterY - textCenterY,
     cutterStartZ
   );
 
@@ -300,17 +344,17 @@ function createNameCutter(
   return geometry;
 }
 
-// =====================================
-// BUILD ACTUAL DEBOSSED COVER GEOMETRY
-// =====================================
+// ======================================
+// CARVE NAME INTO COVER
+// ======================================
 
 function createCarvedCover(
   sourceScene: THREE.Group,
   name: string,
-  font: Font,
-  base: number
+  font: Font
 ) {
   const original = sourceScene.clone(true);
+
   original.updateMatrixWorld(true);
 
   const meshes: THREE.Mesh[] = [];
@@ -323,15 +367,19 @@ function createCarvedCover(
 
   const coverBounds = new THREE.Box3();
 
-  // Measure the actual cover geometry.
+  // Calculate bounds using the real
+  // imported GLB model scale.
   for (const mesh of meshes) {
     const geometry = mesh.geometry.clone();
 
     geometry.applyMatrix4(mesh.matrixWorld);
+
     geometry.computeBoundingBox();
 
     if (geometry.boundingBox) {
-      coverBounds.union(geometry.boundingBox);
+      coverBounds.union(
+        geometry.boundingBox
+      );
     }
 
     geometry.dispose();
@@ -339,14 +387,14 @@ function createCarvedCover(
 
   const output = new THREE.Group();
 
-  const generatedGeometries: THREE.BufferGeometry[] = [];
+  const generatedGeometries:
+    THREE.BufferGeometry[] = [];
 
   const cutterGeometry =
-    name.length > 0 && !coverBounds.isEmpty()
+    name && !coverBounds.isEmpty()
       ? createNameCutter(
           name,
           font,
-          base,
           coverBounds
         )
       : null;
@@ -361,16 +409,23 @@ function createCarvedCover(
   evaluator.useGroups = false;
 
   for (const mesh of meshes) {
-    const sourceGeometry = mesh.geometry.clone();
+    const sourceGeometry =
+      mesh.geometry.clone();
 
-    sourceGeometry.applyMatrix4(mesh.matrixWorld);
+    sourceGeometry.applyMatrix4(
+      mesh.matrixWorld
+    );
 
-    if (!sourceGeometry.getAttribute("normal")) {
+    if (
+      !sourceGeometry.getAttribute(
+        "normal"
+      )
+    ) {
       sourceGeometry.computeVertexNormals();
     }
 
-    // Boolean evaluation only needs these
-    // attributes for the cover.
+    // Keep only attributes used by
+    // the Boolean operation.
     for (
       const attributeName of
       Object.keys(sourceGeometry.attributes)
@@ -379,14 +434,17 @@ function createCarvedCover(
         attributeName !== "position" &&
         attributeName !== "normal"
       ) {
-        sourceGeometry.deleteAttribute(attributeName);
+        sourceGeometry.deleteAttribute(
+          attributeName
+        );
       }
     }
 
     sourceGeometry.clearGroups();
 
-    let finalGeometry: THREE.BufferGeometry =
-      sourceGeometry;
+    let finalGeometry:
+      THREE.BufferGeometry =
+        sourceGeometry;
 
     if (cutterGeometry) {
       try {
@@ -398,40 +456,46 @@ function createCarvedCover(
           cutterGeometry
         );
 
-        sourceBrush.updateMatrixWorld(true);
-        cutterBrush.updateMatrixWorld(true);
+        sourceBrush.updateMatrixWorld(
+          true
+        );
 
-        // Subtract name-shaped solid from cover.
+        cutterBrush.updateMatrixWorld(
+          true
+        );
+
         const result = evaluator.evaluate(
           sourceBrush,
           cutterBrush,
           SUBTRACTION
         );
 
-        finalGeometry = result.geometry.clone();
+        finalGeometry =
+          result.geometry.clone();
 
-        if (finalGeometry !== sourceGeometry) {
-          sourceGeometry.dispose();
-        }
+        sourceGeometry.dispose();
       } catch (error) {
         console.error(
-          "Unable to carve cover:",
+          "Cover debossing error:",
           error
         );
 
-        // Keep the original cover visible
-        // rather than hiding the lamp.
+        // Keep plain cover visible
+        // if carving fails.
         finalGeometry = sourceGeometry;
       }
     }
 
-    generatedGeometries.push(finalGeometry);
+    generatedGeometries.push(
+      finalGeometry
+    );
 
-    // Keep each generated mesh in its
-    // own coordinate space.
     const outputMesh = new THREE.Mesh(
       finalGeometry
     );
+
+    outputMesh.castShadow = false;
+    outputMesh.receiveShadow = false;
 
     output.add(outputMesh);
   }
@@ -442,16 +506,18 @@ function createCarvedCover(
     group: output,
 
     dispose: () => {
-      generatedGeometries.forEach((geometry) => {
-        geometry.dispose();
-      });
+      generatedGeometries.forEach(
+        (geometry) => {
+          geometry.dispose();
+        }
+      );
     },
   };
 }
 
-// =====================================
-// LIVE PERSONALIZED BOTTOM COVER
-// =====================================
+// ======================================
+// LIVE BOTTOM COVER
+// ======================================
 
 function BottomCover({
   base,
@@ -462,15 +528,15 @@ function BottomCover({
   baseColor: string;
   personalizedName: string;
 }) {
-  const { scene } = useGLTF(COVER_FILES[base]);
+  const { scene } = useGLTF(
+    COVER_FILES[base]
+  );
 
-  // TTFLoader returns font data.
   const fontData = useLoader(
     TTFLoader,
     FONT_URL
   );
 
-  // Convert TTF data to Three.js Font.
   const font = useMemo(
     () => new Font(fontData),
     [fontData]
@@ -480,29 +546,32 @@ function BottomCover({
     .trim()
     .slice(0, 14);
 
-  // Debounce heavy geometry work slightly.
+  // Allow rapid typing without
+  // performing heavy Boolean operations
+  // for every keystroke.
   const [carvedName, setCarvedName] =
     useState(name);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      setCarvedName(name);
-    }, 180);
+    const timeout = window.setTimeout(
+      () => {
+        setCarvedName(name);
+      },
+      180
+    );
 
     return () => {
       window.clearTimeout(timeout);
     };
   }, [name]);
 
-  // Rebuild geometry when name or base changes.
   const carvedCover = useMemo(() => {
     return createCarvedCover(
       scene,
       carvedName,
-      font,
-      base
+      font
     );
-  }, [scene, carvedName, font, base]);
+  }, [scene, carvedName, font]);
 
   useEffect(() => {
     return () => {
@@ -510,10 +579,13 @@ function BottomCover({
     };
   }, [carvedCover]);
 
-  // Same material for the entire cover,
-  // including the recessed letter walls.
+  // The cover and recessed letters
+  // are one continuous mesh material.
   const material = useMemo(
-    () => makeMaterial(baseColor, "cover"),
+    () => makeMaterial(
+      baseColor,
+      "cover"
+    ),
     [baseColor]
   );
 
@@ -525,36 +597,40 @@ function BottomCover({
 
   return (
     <group
-      position={[0, COVER_VERTICAL_OFFSET, 0]}
+      position={[
+        0,
+        COVER_VERTICAL_OFFSET,
+        0,
+      ]}
       rotation={COVER_ROTATION}
     >
-      <group>
-        {carvedCover.group.children.map(
-          (child, index) => {
-            const mesh = child as THREE.Mesh;
+      {carvedCover.group.children.map(
+        (child, index) => {
+          const mesh = child as THREE.Mesh;
 
-            return (
-              <mesh
-                key={index}
-                geometry={mesh.geometry}
-                material={material}
-                castShadow={false}
-                receiveShadow={false}
-                renderOrder={
-                  opacityFor(baseColor) < 1 ? 1 : 0
-                }
-              />
-            );
-          }
-        )}
-      </group>
+          return (
+            <mesh
+              key={index}
+              geometry={mesh.geometry}
+              material={material}
+              castShadow={false}
+              receiveShadow={false}
+              renderOrder={
+                opacityFor(baseColor) < 1
+                  ? 1
+                  : 0
+              }
+            />
+          );
+        }
+      )}
     </group>
   );
 }
 
-// =====================================
-// COMPLETE LAMP ASSEMBLY
-// =====================================
+// ======================================
+// LAMP ASSEMBLY
+// ======================================
 
 function Assembly({
   base,
@@ -572,7 +648,7 @@ function Assembly({
         type="base"
       />
 
-      {/* ALWAYS-ATTACHED BOTTOM COVER */}
+      {/* COVER + DEBOSSED NAME */}
       <BottomCover
         base={base}
         baseColor={baseColor}
@@ -583,7 +659,8 @@ function Assembly({
       <group
         position={[
           0,
-          BASE_HEIGHTS[base] - SHADE_OVERLAP,
+          BASE_HEIGHTS[base] -
+            SHADE_OVERLAP,
           0,
         ]}
       >
@@ -597,9 +674,9 @@ function Assembly({
   );
 }
 
-// =====================================
-// MAIN 3D VIEWER
-// =====================================
+// ======================================
+// MAIN VIEWER
+// ======================================
 
 export default function LampViewer({
   base,
@@ -611,7 +688,11 @@ export default function LampViewer({
   return (
     <Canvas
       camera={{
-        position: [2.4, 1.65, 2.85],
+        position: [
+          2.4,
+          1.65,
+          2.85,
+        ],
         fov: 35,
         near: 0.01,
         far: 100,
@@ -622,20 +703,22 @@ export default function LampViewer({
         alpha: false,
       }}
     >
-      {/* BLACK BACKGROUND */}
       <color
         attach="background"
         args={["#000000"]}
       />
 
-      {/* NEUTRAL STUDIO LIGHTING */}
+      {/* NEUTRAL LIGHTING */}
       <ambientLight
-        color="#FFFFFF"
         intensity={0.5}
       />
 
       <hemisphereLight
-        args={["#FFFFFF", "#C8C8C8", 0.45]}
+        args={[
+          "#FFFFFF",
+          "#C8C8C8",
+          0.45,
+        ]}
       />
 
       <directionalLight
@@ -659,6 +742,7 @@ export default function LampViewer({
         castShadow={false}
       />
 
+      {/* UNDERSIDE LIGHTING */}
       <directionalLight
         position={[0, -3, 1]}
         color="#FFFFFF"
@@ -666,25 +750,27 @@ export default function LampViewer({
         castShadow={false}
       />
 
-      {/* 3D ASSEMBLY */}
       <Suspense fallback={null}>
         <Assembly
           base={base}
           shade={shade}
           baseColor={baseColor}
           shadeColor={shadeColor}
-          personalizedName={personalizedName}
+          personalizedName={
+            personalizedName
+          }
         />
       </Suspense>
 
-      {/* ROTATE ABOVE AND BELOW */}
       <OrbitControls
         target={[0, 0.35, 0]}
         minDistance={1.35}
         maxDistance={5}
         enablePan={false}
         minPolarAngle={0.01}
-        maxPolarAngle={Math.PI - 0.01}
+        maxPolarAngle={
+          Math.PI - 0.01
+        }
         enableDamping
         dampingFactor={0.08}
       />
@@ -692,9 +778,9 @@ export default function LampViewer({
   );
 }
 
-// =====================================
+// ======================================
 // PRELOAD MODELS
-// =====================================
+// ======================================
 
 BASE_FILES.forEach((url) => {
   useGLTF.preload(url);
@@ -704,6 +790,8 @@ SHADE_FILES.forEach((url) => {
   useGLTF.preload(url);
 });
 
-[...new Set(COVER_FILES)].forEach((url) => {
-  useGLTF.preload(url);
-});
+[...new Set(COVER_FILES)].forEach(
+  (url) => {
+    useGLTF.preload(url);
+  }
+);
