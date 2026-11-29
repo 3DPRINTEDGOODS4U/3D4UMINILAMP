@@ -5,7 +5,8 @@ import { useState } from "react";
 import LampViewer from "../components/LampViewer";
 
 // ======================================
-// COMMON COLORS — SAME ORDER FOR BOTH
+// 3D4U COMMON COLORS
+// Same order for shades and bases
 // ======================================
 
 const COMMON_COLORS = [
@@ -28,10 +29,7 @@ const COMMON_COLORS = [
   { name: "Bone White", hex: "#C7B494" },
 ];
 
-// ======================================
-// ADDITIONAL BASE-ONLY COLORS
-// ======================================
-
+// Four additional colors for bases only
 const BASE_ONLY_COLORS = [
   { name: "Light Brown", hex: "#C99367" },
   { name: "Gold", hex: "#EDA10F" },
@@ -39,17 +37,17 @@ const BASE_ONLY_COLORS = [
   { name: "Muted Terracotta", hex: "#C06443" },
 ];
 
-// SHADE — 17 COLORS
+// SHADE = 17 COLORS
 const SHADE_COLORS = COMMON_COLORS;
 
-// BASE — 21 COLORS
+// BASE = 21 COLORS
 const BASE_COLORS = [
   ...COMMON_COLORS,
   ...BASE_ONLY_COLORS,
 ];
 
 // ======================================
-// YOUR CUSTOM LAMP SHAPES
+// YOUR CUSTOM SHAPE NAMES
 // ======================================
 
 const BASES = [
@@ -67,7 +65,7 @@ const SHADES = [
 ];
 
 // ======================================
-// MAIN CONFIGURATOR
+// MAIN WEBSITE
 // ======================================
 
 export default function Home() {
@@ -77,14 +75,14 @@ export default function Home() {
   const [baseColor, setBaseColor] = useState(16);
   const [shadeColor, setShadeColor] = useState(2);
 
+  // NEW: OPTIONAL PERSONALIZED NAME
+  const [personalizedName, setPersonalizedName] =
+    useState("");
+
   const [copied, setCopied] = useState(false);
 
   const selectedBaseColor = BASE_COLORS[baseColor];
   const selectedShadeColor = SHADE_COLORS[shadeColor];
-
-  function resetCopied() {
-    setCopied(false);
-  }
 
   async function copyConfiguration() {
     const summary = [
@@ -98,6 +96,10 @@ export default function Home() {
       `Base: ${BASES[base].name}`,
       `Base Color: ${selectedBaseColor.name}`,
       `Base HEX: ${selectedBaseColor.hex}`,
+      "",
+      `Personalized Name: ${
+        personalizedName.trim() || "None"
+      }`,
     ].join("\n");
 
     try {
@@ -132,7 +134,8 @@ export default function Home() {
       </header>
 
       <div className="workspace">
-        {/* 3D VIEWER */}
+
+        {/* INTERACTIVE 3D VIEWER */}
         <section className="visual">
           <div className="visualLabel eyebrow">
             01 / INTERACTIVE VIEW
@@ -144,6 +147,7 @@ export default function Home() {
               shade={shade}
               baseColor={selectedBaseColor.hex}
               shadeColor={selectedShadeColor.hex}
+              personalizedName={personalizedName}
             />
           </div>
 
@@ -151,15 +155,13 @@ export default function Home() {
             <span>
               DRAG TO ROTATE · SCROLL TO ZOOM
             </span>
-
-            <span>
-              3D4U / PRODUCT PREVIEW
-            </span>
+            <span>3D4U / PRODUCT PREVIEW</span>
           </div>
         </section>
 
-        {/* CONFIGURATOR PANEL */}
+        {/* RIGHT CONFIGURATOR PANEL */}
         <section className="panel">
+
           <div className="eyebrow">
             3D4U PRINTED GOODS
           </div>
@@ -171,7 +173,7 @@ export default function Home() {
             a lamp that feels like you.
           </p>
 
-          {/* 01 — SHADE SHAPE */}
+          {/* 01 - CHOOSE YOUR SHADE */}
           <div className="section">
             <div className="sectionHeader">
               <b>01 / CHOOSE YOUR SHADE</b>
@@ -189,7 +191,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setShade(index);
-                    resetCopied();
+                    setCopied(false);
                   }}
                   aria-pressed={shade === index}
                 >
@@ -202,7 +204,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* 02 — SHADE COLOR */}
+          {/* 02 - SHADE COLOR */}
           <div className="section">
             <div className="sectionHeader">
               <b>02 / SHADE COLOR</b>
@@ -227,7 +229,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setShadeColor(index);
-                    resetCopied();
+                    setCopied(false);
                   }}
                   title={color.name}
                   aria-label={`Shade color ${color.name}`}
@@ -244,7 +246,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* 03 — BASE SHAPE */}
+          {/* 03 - CHOOSE YOUR BASE */}
           <div className="section">
             <div className="sectionHeader">
               <b>03 / CHOOSE YOUR BASE</b>
@@ -262,7 +264,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setBase(index);
-                    resetCopied();
+                    setCopied(false);
                   }}
                   aria-pressed={base === index}
                 >
@@ -275,7 +277,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* 04 — BASE COLOR */}
+          {/* 04 - BASE COLOR */}
           <div className="section">
             <div className="sectionHeader">
               <b>04 / BASE COLOR</b>
@@ -300,7 +302,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setBaseColor(index);
-                    resetCopied();
+                    setCopied(false);
                   }}
                   title={color.name}
                   aria-label={`Base color ${color.name}`}
@@ -315,6 +317,65 @@ export default function Home() {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* 05 - PERSONALIZATION */}
+          <div className="section">
+            <div className="sectionHeader">
+              <b>05 / PERSONALIZE YOUR LAMP</b>
+              <span>Optional</span>
+            </div>
+
+            <label
+              htmlFor="lamp-name"
+              style={{
+                display: "block",
+                fontSize: "12px",
+                color: "#999999",
+                marginBottom: "12px",
+              }}
+            >
+              Add a name to the bottom cover
+            </label>
+
+            <input
+              id="lamp-name"
+              type="text"
+              value={personalizedName}
+              maxLength={14}
+              placeholder="Enter your name"
+              onChange={(event) => {
+                setPersonalizedName(
+                  event.target.value
+                );
+                setCopied(false);
+              }}
+              style={{
+                width: "100%",
+                boxSizing: "border-box",
+                background: "#141414",
+                color: "#FFFFFF",
+                border: "1px solid #444444",
+                borderRadius: "4px",
+                padding: "16px",
+                fontSize: "15px",
+                fontFamily: "inherit",
+                outlineOffset: "3px",
+              }}
+            />
+
+            <p
+              style={{
+                fontSize: "11px",
+                color: "#999999",
+                marginTop: "10px",
+                lineHeight: 1.6,
+              }}
+            >
+              {personalizedName.length}/14 characters
+              {" · "}
+              Rotate the lamp to view its underside.
+            </p>
           </div>
 
           {/* CONFIGURATION SUMMARY */}
@@ -336,6 +397,12 @@ export default function Home() {
                 {" · "}
                 Base: {selectedBaseColor.name}
               </small>
+
+              {personalizedName.trim() && (
+                <small>
+                  Personalized: {personalizedName.trim()}
+                </small>
+              )}
             </div>
 
             <button
@@ -352,6 +419,7 @@ export default function Home() {
               Designed by you. Made by 3D4U.
             </p>
           </div>
+
         </section>
       </div>
     </main>
