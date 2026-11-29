@@ -24,27 +24,39 @@ const SHADE_FILES = [
   "/models/shade-05.glb",
 ];
 
-// Model alignment
+// AUTOMATIC BOTTOM COVER ASSIGNMENT
+// CONE gets its own cover.
+// CYLINDER and CLOUD share the same cover.
+
+const COVER_FILES = [
+  "/models/cone-cover.glb",
+  "/models/cylinder-cloud-cover.glb",
+  "/models/cylinder-cloud-cover.glb",
+];
+
+// ======================================
+// MODEL ALIGNMENT
+// ======================================
+
 const BASE_HEIGHTS = [0.3551, 0.345, 0.3449];
 
-// Smaller number raises the shade
 const SHADE_OVERLAP = 0.10;
+
+// Cover is aligned to the bottom of the base.
+const COVER_VERTICAL_OFFSET = 0;
 
 // ======================================
 // TRANSLUCENT FILAMENT SETTINGS
 // ======================================
 
-// Approximate visual transparency
-// 1.00 = completely opaque
-
 const TRANSLUCENT_OPACITY: Record<string, number> = {
-  "#F5F5F5": 0.65, // Translucent Clear
-  "#929497": 0.78, // Translucent Gray
-  "#61B0FF": 0.75, // Translucent Light Blue
-  "#FF911A": 0.75, // Translucent Orange
+  "#F5F5F5": 0.65,
+  "#929497": 0.78,
+  "#61B0FF": 0.75,
+  "#FF911A": 0.75,
 };
 
-function getOpacity(hex: string): number {
+function opacityFor(hex: string): number {
   return TRANSLUCENT_OPACITY[hex.toUpperCase()] ?? 1;
 }
 
@@ -62,11 +74,11 @@ type LampProps = {
 type PartProps = {
   url: string;
   color: string;
-  type: "base" | "shade";
+  type: "base" | "shade" | "cover";
 };
 
 // ======================================
-// NEUTRAL 3D-PRINTED MATERIALS
+// 3D PRINTED MATERIALS
 // ======================================
 
 function Part({ url, color, type }: PartProps) {
@@ -75,61 +87,46 @@ function Part({ url, color, type }: PartProps) {
   const model = useMemo(() => {
     const copy = scene.clone(true);
 
-    const opacity = getOpacity(color);
-    const isTranslucent = opacity < 1;
+    const opacity = opacityFor(color);
+    const translucent = opacity < 1;
 
     copy.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
 
-      // Keep each component's geometry independent.
       const geometry = object.geometry.clone();
 
-      // Preserve imported surface normals when present.
-      // These may contain important fluted details.
-      if (!geometry.hasAttribute("normal")) {
+      if (!geometry.getAttribute("normal")) {
         geometry.computeVertexNormals();
       }
 
       object.geometry = geometry;
 
-      const material = new THREE.MeshPhysicalMaterial({
+      object.material = new THREE.MeshPhysicalMaterial({
         color: new THREE.Color(color),
-
-        // Matte 3D-printed filament finish
         roughness: type === "shade" ? 0.76 : 0.84,
         metalness: 0,
-
-        // Both sides of the printed shell
         side: THREE.DoubleSide,
-
-        // Transparency for translucent colors only
-        transparent: isTranslucent,
+        transparent: translucent,
         opacity,
-        depthWrite: !isTranslucent,
-
-        // No warm glow or simulated bulb
+        depthWrite: !translucent,
         emissive: new THREE.Color("#000000"),
         emissiveIntensity: 0,
-
         clearcoat: 0,
       });
 
-      object.material = material;
-
-      // No strong directional shadows
       object.castShadow = false;
       object.receiveShadow = false;
 
-      // Helpful for transparent part ordering
-      object.renderOrder = isTranslucent
-        ? type === "shade" ? 2 : 1
+      object.renderOrder = translucent
+        ? type === "shade"
+          ? 2
+          : 1
         : 0;
     });
 
     return copy;
   }, [scene, color, type]);
 
-  // Dispose only cloned resources.
   useEffect(() => {
     return () => {
       model.traverse((object) => {
@@ -150,7 +147,7 @@ function Part({ url, color, type }: PartProps) {
 }
 
 // ======================================
-// ASSEMBLE LAMP
+// ASSEMBLE SHADE + BASE + BOTTOM COVER
 // ======================================
 
 function Assembly({
@@ -159,20 +156,29 @@ function Assembly({
   baseColor,
   shadeColor,
 }: LampProps) {
-  const baseHeight = BASE_HEIGHTS[base];
-
   return (
     <group>
+      {/* BASE */}
       <Part
         url={BASE_FILES[base]}
         color={baseColor}
         type="base"
       />
 
+      {/* BOTTOM COVER — ALWAYS INCLUDED */}
+      <group position={[0, COVER_VERTICAL_OFFSET, 0]}>
+        <Part
+          url={COVER_FILES[base]}
+          color={baseColor}
+          type="cover"
+        />
+      </group>
+
+      {/* SHADE */}
       <group
         position={[
           0,
-          baseHeight - SHADE_OVERLAP,
+          BASE_HEIGHTS[base] - SHADE_OVERLAP,
           0,
         ]}
       >
@@ -216,7 +222,7 @@ export default function LampViewer({
         args={["#000000"]}
       />
 
-      {/* NEUTRAL AMBIENT FILL */}
+      {/* NEUTRAL STUDIO LIGHTING */}
       <ambientLight
         color="#ffffff"
         intensity={0.5}
@@ -226,10 +232,7 @@ export default function LampViewer({
         args={["#ffffff", "#c8c8c8", 0.45]}
       />
 
-      {/* BALANCED WHITE STUDIO LIGHTING */}
-      {/* These lights reveal geometry without */}
-      {/* producing strong cast shadows. */}
-
+      {/* LIGHTS TO REVEAL FLUTED DETAILS */}
       <directionalLight
         position={[3, 2.5, 2]}
         color="#ffffff"
@@ -251,10 +254,7 @@ export default function LampViewer({
         castShadow={false}
       />
 
-      {/* NO INTERNAL BULB */}
-      {/* NO WARM EMISSIVE LIGHT */}
-      {/* NO FLOOR OR VISIBLE HORIZON */}
-
+      {/* COMPLETE ASSEMBLED LAMP */}
       <Suspense fallback={null}>
         <Assembly
           base={base}
@@ -264,6 +264,7 @@ export default function LampViewer({
         />
       </Suspense>
 
+      {/* ROTATION AND ZOOM */}
       <OrbitControls
         target={[0, 0.53, 0]}
         minDistance={1.35}
@@ -278,3 +279,7 @@ export default function LampViewer({
 // PRELOAD MODELS
 BASE_FILES.forEach((url) => useGLTF.preload(url));
 SHADE_FILES.forEach((url) => useGLTF.preload(url));
+
+[...new Set(COVER_FILES)].forEach((url) =>
+  useGLTF.preload(url)
+);
