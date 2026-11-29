@@ -6,7 +6,6 @@ import LampViewer from "../components/LampViewer";
 
 // ======================================
 // COMMON COLORS — SAME ORDER FOR BOTH
-// SHADES AND BASES
 // ======================================
 
 const COMMON_COLORS = [
@@ -30,7 +29,7 @@ const COMMON_COLORS = [
 ];
 
 // ======================================
-// FOUR ADDITIONAL BASE-ONLY COLORS
+// ADDITIONAL BASE-ONLY COLORS
 // ======================================
 
 const BASE_ONLY_COLORS = [
@@ -40,18 +39,17 @@ const BASE_ONLY_COLORS = [
   { name: "Muted Terracotta", hex: "#C06443" },
 ];
 
-// SHADE: 17 COLORS
+// SHADE — 17 COLORS
 const SHADE_COLORS = COMMON_COLORS;
 
-// BASE: 21 COLORS
-// The additional four appear at the end.
+// BASE — 21 COLORS
 const BASE_COLORS = [
   ...COMMON_COLORS,
   ...BASE_ONLY_COLORS,
 ];
 
 // ======================================
-// YOUR CUSTOM SHAPE NAMES
+// YOUR CUSTOM LAMP SHAPES
 // ======================================
 
 const BASES = [
@@ -79,11 +77,14 @@ export default function Home() {
   const [baseColor, setBaseColor] = useState(16);
   const [shadeColor, setShadeColor] = useState(2);
 
-  const [lit, setLit] = useState(true);
   const [copied, setCopied] = useState(false);
 
   const selectedBaseColor = BASE_COLORS[baseColor];
   const selectedShadeColor = SHADE_COLORS[shadeColor];
+
+  function resetCopied() {
+    setCopied(false);
+  }
 
   async function copyConfiguration() {
     const summary = [
@@ -97,8 +98,6 @@ export default function Home() {
       `Base: ${BASES[base].name}`,
       `Base Color: ${selectedBaseColor.name}`,
       `Base HEX: ${selectedBaseColor.hex}`,
-      "",
-      `Light: ${lit ? "ON" : "OFF"}`,
     ].join("\n");
 
     try {
@@ -145,7 +144,6 @@ export default function Home() {
               shade={shade}
               baseColor={selectedBaseColor.hex}
               shadeColor={selectedShadeColor.hex}
-              lit={lit}
             />
           </div>
 
@@ -154,13 +152,9 @@ export default function Home() {
               DRAG TO ROTATE · SCROLL TO ZOOM
             </span>
 
-            <button
-              type="button"
-              className="textButton"
-              onClick={() => setLit(!lit)}
-            >
-              LIGHT {lit ? "ON ●" : "OFF ○"}
-            </button>
+            <span>
+              3D4U / PRODUCT PREVIEW
+            </span>
           </div>
         </section>
 
@@ -195,7 +189,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setShade(index);
-                    setCopied(false);
+                    resetCopied();
                   }}
                   aria-pressed={shade === index}
                 >
@@ -233,7 +227,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setShadeColor(index);
-                    setCopied(false);
+                    resetCopied();
                   }}
                   title={color.name}
                   aria-label={`Shade color ${color.name}`}
@@ -268,7 +262,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setBase(index);
-                    setCopied(false);
+                    resetCopied();
                   }}
                   aria-pressed={base === index}
                 >
@@ -306,7 +300,7 @@ export default function Home() {
                   }
                   onClick={() => {
                     setBaseColor(index);
-                    setCopied(false);
+                    resetCopied();
                   }}
                   title={color.name}
                   aria-label={`Base color ${color.name}`}
