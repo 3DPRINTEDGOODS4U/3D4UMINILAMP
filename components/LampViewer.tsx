@@ -23,7 +23,7 @@ import { Font } from "three/examples/jsm/loaders/FontLoader.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
 
 // ======================================
-// 3D4U MODELS
+// 3D4U MODEL FILES
 // ======================================
 
 const BASE_FILES = [
@@ -47,7 +47,7 @@ const COVER_FILES = [
 ];
 
 // ======================================
-// ALIGNMENT
+// MODEL ALIGNMENT
 // ======================================
 
 const BASE_HEIGHTS = [
@@ -58,6 +58,7 @@ const BASE_HEIGHTS = [
 
 const SHADE_OVERLAP = 0.10;
 
+// Keep covers horizontal.
 const COVER_ROTATION: [number, number, number] = [
   Math.PI / 2,
   0,
@@ -67,31 +68,25 @@ const COVER_ROTATION: [number, number, number] = [
 const COVER_VERTICAL_OFFSET = 0;
 
 // ======================================
-// PERSONALIZATION
+// PERSONALIZATION SETTINGS
 // ======================================
 
 const FONT_URL =
   "/fonts/UniNeue-Trial-Bold.ttf";
 
-// Intended recess depth in meters.
-// Verify model scale before manufacturing.
+// Assumes model units are meters.
+// 0.002 = 2 mm recessed depth.
 const DEBOSS_DEPTH = 0.002;
 
+// Extend cutter through the outer surface.
 const CUTTER_OVERLAP = 0.001;
 
-// NEW: Text size is now relative
-// to the actual cover dimensions.
-//
-// Name may occupy up to 70%
-// of the cover diameter.
+// Keep the currently approved name sizing.
 const NAME_WIDTH_RATIO = 0.70;
-
-// Maximum text height:
-// 20% of the cover diameter.
 const NAME_HEIGHT_RATIO = 0.20;
 
 // ======================================
-// MATERIALS
+// TRANSLUCENT FILAMENTS
 // ======================================
 
 const TRANSLUCENT_OPACITY: Record<string, number> = {
@@ -105,6 +100,10 @@ function opacityFor(hex: string): number {
   return TRANSLUCENT_OPACITY[hex.toUpperCase()] ?? 1;
 }
 
+// ======================================
+// MATERIAL SETTINGS
+// ======================================
+
 type MaterialType =
   | "base"
   | "shade"
@@ -115,19 +114,29 @@ function makeMaterial(
   type: MaterialType
 ) {
   const opacity = opacityFor(color);
+
   const translucent = opacity < 1;
 
   return new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(color),
+
     roughness:
-      type === "shade" ? 0.76 : 0.84,
+      type === "shade"
+        ? 0.76
+        : 0.84,
+
     metalness: 0,
+
     side: THREE.DoubleSide,
+
     transparent: translucent,
     opacity,
     depthWrite: !translucent,
+
     emissive: "#000000",
     emissiveIntensity: 0,
+
+    clearcoat: 0,
   });
 }
 
@@ -150,7 +159,7 @@ type PartProps = {
 };
 
 // ======================================
-// BASE AND SHADE
+// STANDARD BASE AND SHADE
 // ======================================
 
 function Part({
@@ -186,7 +195,9 @@ function Part({
 
       object.renderOrder =
         opacityFor(color) < 1
-          ? type === "shade" ? 2 : 1
+          ? type === "shade"
+            ? 2
+            : 1
           : 0;
     });
 
@@ -218,7 +229,7 @@ function Part({
 }
 
 // ======================================
-// AUTO-FITTING NAME CUTTER
+// CREATE AUTO-SIZED NAME CUTTER
 // ======================================
 
 function createNameCutter(
@@ -226,9 +237,10 @@ function createNameCutter(
   font: Font,
   coverBounds: THREE.Box3
 ): THREE.BufferGeometry | null {
-  if (!name) return null;
+  if (!name) {
+    return null;
+  }
 
-  // Measure actual cover dimensions.
   const coverSize = new THREE.Vector3();
 
   coverBounds.getSize(coverSize);
@@ -248,17 +260,12 @@ function createNameCutter(
   const maximumTextHeight =
     coverDiameter * NAME_HEIGHT_RATIO;
 
-  // Start with lettering large enough
-  // for the actual cover geometry.
-  const initialFontSize =
-    maximumTextHeight;
-
   const geometry = new TextGeometry(name, {
     font,
-    size: initialFontSize,
+    size: maximumTextHeight,
     depth:
       DEBOSS_DEPTH + CUTTER_OVERLAP,
-    curveSegments: 6,
+    curveSegments: 8,
     bevelEnabled: false,
   });
 
@@ -269,7 +276,8 @@ function createNameCutter(
     return null;
   }
 
-  const originalBounds = geometry.boundingBox;
+  const originalBounds =
+    geometry.boundingBox;
 
   const originalWidth =
     originalBounds.max.x -
@@ -279,11 +287,7 @@ function createNameCutter(
     originalBounds.max.y -
     originalBounds.min.y;
 
-  // Fit the name inside both maximum
-  // width and maximum height.
-  //
-  // Short names stay large.
-  // Long names automatically shrink.
+  // Automatically fit longer names.
   const widthScale =
     maximumTextWidth /
     Math.max(originalWidth, 0.000001);
@@ -298,8 +302,7 @@ function createNameCutter(
     heightScale
   );
 
-  // Only scale lettering width and height.
-  // Preserve cutter depth.
+  // Preserve exact recess depth.
   geometry.scale(
     textScale,
     textScale,
@@ -311,7 +314,6 @@ function createNameCutter(
   const fittedBounds =
     geometry.boundingBox!;
 
-  // Center text on cover.
   const coverCenterX =
     (coverBounds.min.x +
       coverBounds.max.x) / 2;
@@ -328,7 +330,7 @@ function createNameCutter(
     (fittedBounds.min.y +
       fittedBounds.max.y) / 2;
 
-  // Recess into the outer underside face.
+  // Recess into outer underside.
   const cutterStartZ =
     coverBounds.max.z -
     DEBOSS_DEPTH;
@@ -345,7 +347,7 @@ function createNameCutter(
 }
 
 // ======================================
-// CARVE NAME INTO COVER
+// CARVE NAME INTO THE COVER
 // ======================================
 
 function createCarvedCover(
@@ -367,8 +369,7 @@ function createCarvedCover(
 
   const coverBounds = new THREE.Box3();
 
-  // Calculate bounds using the real
-  // imported GLB model scale.
+  // Read actual geometry dimensions.
   for (const mesh of meshes) {
     const geometry = mesh.geometry.clone();
 
@@ -424,8 +425,7 @@ function createCarvedCover(
       sourceGeometry.computeVertexNormals();
     }
 
-    // Keep only attributes used by
-    // the Boolean operation.
+    // CSG only requires positions and normals.
     for (
       const attributeName of
       Object.keys(sourceGeometry.attributes)
@@ -476,14 +476,23 @@ function createCarvedCover(
         sourceGeometry.dispose();
       } catch (error) {
         console.error(
-          "Cover debossing error:",
+          "Debossing operation failed:",
           error
         );
 
-        // Keep plain cover visible
-        // if carving fails.
+        // Preserve the cover if carving fails.
         finalGeometry = sourceGeometry;
       }
+    }
+
+    // Recalculate normals for the resulting
+    // recessed surfaces and walls.
+    if (
+      !finalGeometry.getAttribute(
+        "normal"
+      )
+    ) {
+      finalGeometry.computeVertexNormals();
     }
 
     generatedGeometries.push(
@@ -494,8 +503,8 @@ function createCarvedCover(
       finalGeometry
     );
 
-    outputMesh.castShadow = false;
-    outputMesh.receiveShadow = false;
+    outputMesh.castShadow = true;
+    outputMesh.receiveShadow = true;
 
     output.add(outputMesh);
   }
@@ -516,7 +525,7 @@ function createCarvedCover(
 }
 
 // ======================================
-// LIVE BOTTOM COVER
+// LIVE DEBOSSED COVER
 // ======================================
 
 function BottomCover({
@@ -546,9 +555,6 @@ function BottomCover({
     .trim()
     .slice(0, 14);
 
-  // Allow rapid typing without
-  // performing heavy Boolean operations
-  // for every keystroke.
   const [carvedName, setCarvedName] =
     useState(name);
 
@@ -579,8 +585,7 @@ function BottomCover({
     };
   }, [carvedCover]);
 
-  // The cover and recessed letters
-  // are one continuous mesh material.
+  // Cover and lettering use the same material.
   const material = useMemo(
     () => makeMaterial(
       baseColor,
@@ -613,8 +618,8 @@ function BottomCover({
               key={index}
               geometry={mesh.geometry}
               material={material}
-              castShadow={false}
-              receiveShadow={false}
+              castShadow={true}
+              receiveShadow={true}
               renderOrder={
                 opacityFor(baseColor) < 1
                   ? 1
@@ -629,7 +634,7 @@ function BottomCover({
 }
 
 // ======================================
-// LAMP ASSEMBLY
+// COMPLETE LAMP ASSEMBLY
 // ======================================
 
 function Assembly({
@@ -641,6 +646,7 @@ function Assembly({
 }: LampProps) {
   return (
     <group>
+
       {/* BASE */}
       <Part
         url={BASE_FILES[base]}
@@ -648,7 +654,7 @@ function Assembly({
         type="base"
       />
 
-      {/* COVER + DEBOSSED NAME */}
+      {/* AUTOMATIC MATCHING COVER */}
       <BottomCover
         base={base}
         baseColor={baseColor}
@@ -670,12 +676,13 @@ function Assembly({
           type="shade"
         />
       </group>
+
     </group>
   );
 }
 
 // ======================================
-// MAIN VIEWER
+// MAIN 3D VIEWER
 // ======================================
 
 export default function LampViewer({
@@ -687,6 +694,7 @@ export default function LampViewer({
 }: LampProps) {
   return (
     <Canvas
+      shadows
       camera={{
         position: [
           2.4,
@@ -703,24 +711,27 @@ export default function LampViewer({
         alpha: false,
       }}
     >
+      {/* SEAMLESS BLACK BACKGROUND */}
       <color
         attach="background"
         args={["#000000"]}
       />
 
-      {/* NEUTRAL LIGHTING */}
+      {/* SOFTER AMBIENT FILL */}
       <ambientLight
-        intensity={0.5}
+        color="#FFFFFF"
+        intensity={0.3}
       />
 
       <hemisphereLight
         args={[
           "#FFFFFF",
           "#C8C8C8",
-          0.45,
+          0.3,
         ]}
       />
 
+      {/* MAIN TOP STUDIO LIGHT */}
       <directionalLight
         position={[3, 2.5, 2]}
         color="#FFFFFF"
@@ -728,6 +739,7 @@ export default function LampViewer({
         castShadow={false}
       />
 
+      {/* SIDE FILL */}
       <directionalLight
         position={[-3, 2, -1]}
         color="#FFFFFF"
@@ -735,6 +747,7 @@ export default function LampViewer({
         castShadow={false}
       />
 
+      {/* REAR RIM LIGHT */}
       <directionalLight
         position={[0, 2.5, -3]}
         color="#FFFFFF"
@@ -742,14 +755,36 @@ export default function LampViewer({
         castShadow={false}
       />
 
-      {/* UNDERSIDE LIGHTING */}
+      {/* =================================
+          DEBOSSED LETTERING LIGHT
+          ANGLED TO REVEAL RECESSED WALLS
+      ================================= */}
+
       <directionalLight
-        position={[0, -3, 1]}
+        position={[2.5, -3, 1.5]}
         color="#FFFFFF"
-        intensity={0.8}
+        intensity={2.0}
+        castShadow={true}
+        shadow-mapSize={[4096, 4096]}
+        shadow-bias={-0.00001}
+        shadow-normalBias={0.00005}
+        shadow-camera-left={-0.7}
+        shadow-camera-right={0.7}
+        shadow-camera-top={0.7}
+        shadow-camera-bottom={-0.7}
+        shadow-camera-near={0.1}
+        shadow-camera-far={10}
+      />
+
+      {/* GENTLE OPPOSITE UNDERSIDE FILL */}
+      <directionalLight
+        position={[-2, -2, -1.5]}
+        color="#FFFFFF"
+        intensity={0.25}
         castShadow={false}
       />
 
+      {/* COMPLETE LAMP */}
       <Suspense fallback={null}>
         <Assembly
           base={base}
@@ -762,6 +797,7 @@ export default function LampViewer({
         />
       </Suspense>
 
+      {/* FULL ROTATION INCLUDING BOTTOM */}
       <OrbitControls
         target={[0, 0.35, 0]}
         minDistance={1.35}
