@@ -5,10 +5,11 @@ import { useState } from "react";
 import LampViewer from "../components/LampViewer";
 
 // ======================================
-// SHADE COLORS — 17 AVAILABLE
+// COMMON COLORS — SAME ORDER FOR BOTH
+// SHADES AND BASES
 // ======================================
 
-const SHADE_COLORS = [
+const COMMON_COLORS = [
   { name: "Translucent Light Blue", hex: "#61B0FF" },
   { name: "Translucent Orange", hex: "#FF911A" },
   { name: "Translucent Clear", hex: "#F5F5F5" },
@@ -29,31 +30,24 @@ const SHADE_COLORS = [
 ];
 
 // ======================================
-// BASE COLORS — 21 AVAILABLE
+// FOUR ADDITIONAL BASE-ONLY COLORS
 // ======================================
 
-const BASE_COLORS = [
-  { name: "Translucent Clear", hex: "#F5F5F5" },
-  { name: "Very Peri", hex: "#6667AB" },
-  { name: "Fire Engine Red", hex: "#912835" },
-  { name: "Orange", hex: "#FF821B" },
+const BASE_ONLY_COLORS = [
   { name: "Light Brown", hex: "#C99367" },
   { name: "Gold", hex: "#EDA10F" },
-  { name: "Peak Green", hex: "#38D844" },
-  { name: "Pine Green", hex: "#43634E" },
-  { name: "Bone White", hex: "#C7B494" },
-  { name: "White", hex: "#E3E4D4" },
   { name: "Black", hex: "#272729" },
-  { name: "Translucent Gray", hex: "#929497" },
-  { name: "Raspberry Blue", hex: "#5472D0" },
   { name: "Muted Terracotta", hex: "#C06443" },
-  { name: "Hot Pink", hex: "#FF38A0" },
-  { name: "Arctic Teal", hex: "#61BCC3" },
-  { name: "Sakura Pink", hex: "#E8AFCF" },
-  { name: "Yellow", hex: "#FCE300" },
-  { name: "Blue", hex: "#001489" },
-  { name: "Translucent Light Blue", hex: "#61B0FF" },
-  { name: "Translucent Orange", hex: "#FF911A" },
+];
+
+// SHADE: 17 COLORS
+const SHADE_COLORS = COMMON_COLORS;
+
+// BASE: 21 COLORS
+// The additional four appear at the end.
+const BASE_COLORS = [
+  ...COMMON_COLORS,
+  ...BASE_ONLY_COLORS,
 ];
 
 // ======================================
@@ -82,7 +76,7 @@ export default function Home() {
   const [base, setBase] = useState(0);
   const [shade, setShade] = useState(0);
 
-  const [baseColor, setBaseColor] = useState(8);
+  const [baseColor, setBaseColor] = useState(16);
   const [shadeColor, setShadeColor] = useState(2);
 
   const [lit, setLit] = useState(true);
@@ -117,7 +111,6 @@ export default function Home() {
 
   return (
     <main>
-
       {/* HEADER */}
       <header className="header">
         <div className="brand">
@@ -140,7 +133,6 @@ export default function Home() {
       </header>
 
       <div className="workspace">
-
         {/* 3D VIEWER */}
         <section className="visual">
           <div className="visualLabel eyebrow">
@@ -174,7 +166,6 @@ export default function Home() {
 
         {/* CONFIGURATOR PANEL */}
         <section className="panel">
-
           <div className="eyebrow">
             3D4U PRINTED GOODS
           </div>
@@ -367,7 +358,6 @@ export default function Home() {
               Designed by you. Made by 3D4U.
             </p>
           </div>
-
         </section>
       </div>
     </main>
