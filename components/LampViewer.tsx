@@ -44,6 +44,11 @@ const SHADE_OVERLAP = 0.10;
 
 // Cover is aligned to the bottom of the base.
 const COVER_VERTICAL_OFFSET = 0;
+const COVER_ROTATION: [number, number, number] = [
+  Math.PI / 2,
+  0,
+  0,
+];
 
 // ======================================
 // TRANSLUCENT FILAMENT SETTINGS
